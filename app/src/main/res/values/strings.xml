@@ -1,17 +1,17 @@
 <resources>
 	<!-- App info -->
-	<string name="app_name" translatable="false">EweSticker</string>
+	<string name="app_name" translatable="false">Reaktions</string>
 	<string name="pack_icon">Pack icon</string>
-	<string name="sticker_icon">Sticker icon</string>
-	<string name="close_sticker_preview">[tap to close sticker preview]</string>
+	<string name="sticker_icon">Media icon</string>
+	<string name="close_sticker_preview">[tap to close preview]</string>
 	<!-- Enable Keyboard -->
 	<string name="enable_keyboard_heading">Enable Keyboard</string>
 	<string name="enable_keyboard_button">Launch Settings</string>
 	<!-- Update Sticker Pack -->
-	<string name="update_sticker_pack_heading">Update Sticker Pack</string>
-	<string name="update_sticker_pack_button">Choose sticker source directory</string>
-	<string name="reload_sticker_pack_button">Reload stickers</string>
-	<string name="update_sticker_pack_info">Current loaded sticker packs information: </string>
+	<string name="update_sticker_pack_heading">Media Library</string>
+	<string name="update_sticker_pack_button">Choose Reaktions root folder</string>
+	<string name="reload_sticker_pack_button">Reload media</string>
+	<string name="update_sticker_pack_info">Current loaded media library information: </string>
 	<string name="update_sticker_pack_info_path_lbl">- Path: </string>
 	<string name="update_sticker_pack_info_path">Not Set</string>
 	<string name="update_sticker_pack_info_date_lbl">- Date: </string>
@@ -24,51 +24,26 @@
 	<string name="options_vibrate">Haptic feedback on key-press</string>
 	<string name="options_vertical">Use vertical layout</string>
 	<string name="options_restore_on_close">Restore previous keyboard on keyboard close</string>
-	<string name="options_scroll">Enable swipe between packs (perpendicular to scroll direction)</string>
-	<string name="options_insensitive_sort">Enable case-insensitive pack sorting</string>
-	<string name="options_png_fallback">Enable PNG sticker fallback if sticker format isn\'t supported</string>
+	<string name="options_scroll">Enable swipe between folders (perpendicular to scroll direction)</string>
+	<string name="options_insensitive_sort">Enable case-insensitive folder sorting</string>
+	<string name="options_png_fallback">Enable PNG fallback if media format isn\'t supported</string>
 	<string name="options_icons_per_x_lbl">"Number of Rows: "</string>
 	<string name="options_icon_size_status_lbl">"Icon size: "</string>
 	<!-- Info -->
 	<string name="info_heading">Info</string>
-	<string name="info_text">EweSticker is an Android sticker keyboard application, specifically designed for sharing a wide variety of custom stickers in supported messaging apps. This project draws inspiration from the uSticker project and is a fork of the woosticker repository.</string>
+	<string name="info_text">Reaktions is an offline Android reaction media keyboard and manager for stickers, GIFs, short video clips, and audio files.</string>
 	<!-- Features -->
 	<string name="features_heading">Features</string>
-	<string name="features_text">"The EweSticker Android app offers the following key features to enhance your messaging experience:
-
-- **Wide Range of Custom Stickers Supported**: EweSticker supports a diverse set of sticker formats, ensuring that users can share their creativity in various ways. Supported formats include image/gif, image/png, image/webp, image/jpeg, image/heif, video/3gpp, video/mp4, video/x-matroska, and video/webm.
-
-- **Seamless Sticker Sharing**: Easily send stickers within messaging apps that support custom media sharing using image/png as a fallback.
-
-- **Customizable Scrolling**: Use either vertical or horizontal scrolling to navigate through your sticker collection.
-
-- **Display Options**: adjust the number of rows and the sticker preview size, tailoring the viewing experience to your liking and device screen dimensions.
-
-- **Search your Sticker library**: Use a qwerty keyboard to search stickers by file name to ease discovery
-
-- **Integration with System Theme**: EweSticker seamlessly integrates with the system's theme, ensuring that the app's appearance aligns with your device-wide design choices.
-
-- **Sticker Preview on Long Press**: To facilitate sticker selection, you can long-press on a sticker to reveal a preview to help you quickly decide which sticker to share without the need to open the sticker collection separately.
-
-EweSticker brings a wide range of customization options, diverse format support, and integration with messaging apps. Whether users are sharing static images, animated GIFs, or even short videos, the app aims to provide an engaging and expressive way to communicate using custom stickers.</string>
-
+	<string name="features_text">Reaktions provides fast offline access to your personal reaction library:\n\n- **Multi-Format Reactions**: Supports stickers, animated GIFs, short video clips, and audio files.\n\n- **Organized Folders**: Uses stickers/, audio/, gifs/, and video/ categories with custom subfolders.\n\n- **Strictly Offline**: No internet permissions and no network access.\n\n- **Direct Sharing &amp; Management**: Import media from other apps and rename, move, or delete items with a long press.</string>
 	<!-- How to use -->
 	<string name="how_to_use_heading">How to Use</string>
-	<string name="how_to_use_text">Select a directory containing stickers and send them in your favourite apps!</string>
+	<string name="how_to_use_text">Choose a root folder for Reaktions, add media via your file manager or the Android Share menu, and send reactions from your keyboard.</string>
 	<!-- License -->
 	<string name="license_heading">MIT License</string>
-	<string name="license_text">"Copyright © FredHappyface
-Copyright © Randy Zhou</string>
+	<string name="license_text">Based on EweSticker (MIT License)\nCopyright © FredHappyface\nCopyright © Randy Zhou</string>
 	<!-- Links -->
-	<string name="links_heading">Links</string>
-	<string name="links_text">"- The source code for EweSticker is available at https://github.com/FredHappyface/Android.EweSticker
-
-- The tutorials take you by the hand through a series of steps to get started using the software. Start here if you’re new: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/tutorials
-
-- The help guide provides a starting point and outlines common issues that you may have: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/help
-
-- MIT License
-(See the license for more information https://github.com/FredHappyface/Android.EweSticker/blob/main/LICENSE.md )</string>
+	<string name="links_heading">Offline Notice</string>
+	<string name="links_text">Reaktions is built to operate completely offline with internet permissions stripped at build time.</string>
 	<string name="version_heading">Version Info</string>
 	<string name="version_text" translatable="false">[debug]</string>
 	<!-- Logs -->
@@ -76,13 +51,13 @@ Copyright © Randy Zhou</string>
 	<string name="logs_button">Get log file</string>
 	<!-- Interactive Messages -->
 	<string name="pref_000">Preferences changed. Reload the keyboard for settings to apply</string>
-	<string name="imported_010">Starting import. This might take some time!</string>
-	<string name="imported_020">Imported %1$d stickers. Reload the keyboard for new stickers to show</string>
-	<string name="imported_031">E031: Found more than %1$d stickers in total</string>
-	<string name="imported_032">E032: Found more than %1$d stickers in pack (%2$s)</string>
+	<string name="imported_010">Starting scan. This might take some time!</string>
+	<string name="imported_020">Loaded %1$d items. Reload the keyboard for changes to show</string>
+	<string name="imported_031">E031: Found more than %1$d items in total</string>
+	<string name="imported_032">E032: Found more than %1$d items in folder (%2$s)</string>
 	<string name="imported_033">E033: Unsupported format found (%1$s, file: %2$s/%3$s)</string>
-	<string name="imported_034">E034: Reloading stickers failed, try choosing a sticker source directory</string>
-	<string name="fallback_041">E041: Unexpected IOException when converting sticker</string>
+	<string name="imported_034">E034: Reloading media failed, try choosing a root folder</string>
+	<string name="fallback_041">E041: Unexpected IOException when converting media</string>
 	<!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (Pack: %2$s)</string>
+	<string name="sticker_pack_info">%1$s (Folder: %2$s)</string>
 </resources>
