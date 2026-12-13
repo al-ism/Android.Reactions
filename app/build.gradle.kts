@@ -45,11 +45,11 @@ android {
 	}
 
 	defaultConfig {
-		applicationId = "com.fredhappyface.ewesticker"
+		applicationId = "com.alism.reaktions"
 		minSdk = 26
 		targetSdk = 35
-		versionCode = 20250217
-		versionName = "20250217"
+		versionCode = 1
+		versionName = "1.0.0"
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		setProperty("archivesBaseName", "$applicationId-$versionName")
 	}
