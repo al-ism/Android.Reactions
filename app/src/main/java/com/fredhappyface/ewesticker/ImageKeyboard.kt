@@ -23,6 +23,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -74,6 +75,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	private var allStickers: List<File> = listOf()
 	private var activeCategory = "stickers"
 	private var activePack = ""
+	private var loadedLibraryVersion = -1L
 
 	private var compatCache = Cache()
 	private var recentCache = Cache()
@@ -145,6 +147,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		this.toaster = Toaster(baseContext)
 
 		loadPacksRecursively()
+		this.loadedLibraryVersion = MediaStorageManager.getLibraryVersion(this)
 
 		XLog.i("Loaded all packs: [${this.loadedPacks.keys.joinToString(", ")}]")
 		this.activeCategory = this.sharedPreferences.getString("activeCategory", "stickers") ?: "stickers"
@@ -260,7 +263,11 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				)
 				.toInt()
 
-		// Pinned 1-tap switch-to-previous-keyboard button (always reachable)
+		// Default neutral key color (matches standard keys, never accent highlight)
+		val isDarkBg = ColorUtils.calculateLuminance(getColor(R.color.bg)) < 0.5
+		val defaultKeyIconColor = if (isDarkBg) Color.parseColor("#E6EAF0") else Color.parseColor("#3C4043")
+		this.pinnedBackButton.setColorFilter(defaultKeyIconColor)
+
 		val showBack = this.backupSharedPreferences.getBoolean("showBackButton", true)
 		this.pinnedBackButton.visibility = if (showBack) View.VISIBLE else View.GONE
 		this.pinnedBackButton.setOnClickListener {
@@ -287,6 +294,16 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			this.imageLoader,
 			this.isPngFallback,
 		)
+	}
+
+	override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+		super.onStartInputView(info, restarting)
+		val currentVersion = MediaStorageManager.getLibraryVersion(this)
+		if (currentVersion != this.loadedLibraryVersion && this::packsList.isInitialized) {
+			this.loadedLibraryVersion = currentVersion
+			loadPacksRecursively()
+			createTopCategoryBar()
+		}
 	}
 
 	override fun onFinishInput() {
@@ -410,19 +427,16 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		utilityButtons.clear()
 		categoryPills.clear()
 
-		// Search
 		if (this.backupSharedPreferences.getBoolean("showSearchButton", true)) {
 			addUtilityButton("__search__", R.drawable.search_circle) {
 				searchView()
 			}
 		}
 
-		// Recent
 		addUtilityButton("__recentSticker__", R.drawable.time) {
 			selectRecentTab()
 		}
 
-		// Fixed Category Pills: Stickers, Audio, GIFs, Video (+ Other if needed)
 		val categories = getAvailableCategories()
 		for (category in categories) {
 			val count = getPacksForCategory(category).sumOf { loadedPacks[it]?.stickerList?.size ?: 0 }
@@ -436,7 +450,6 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			categoryPills[category] = pill
 		}
 
-		// Restore previous view or pick first populated category
 		if (activePack == "__recentSticker__") {
 			selectRecentTab()
 			return
@@ -466,7 +479,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 		if (categoryPacks.isEmpty()) {
 			this.subfoldersScrollView.visibility = View.GONE
-			showEmptyState("No files in $category/ yet.\nAdd media to your Reaktions/$category/ folder and tap Reload.")
+			showEmptyState("No files in $category/ yet.\nAdd media to your Reaktions/$category/ folder or share files to Reaktions.")
 			return
 		}
 
@@ -474,7 +487,6 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 		val validTargets = mutableListOf<String>()
 
-		// If this category has 2 or more subfolders, include an "All" pill first
 		if (categoryPacks.size > 1) {
 			val allTag = "$ALL_PREFIX$category"
 			val totalCount = categoryPacks.sumOf { loadedPacks[it]?.stickerList?.size ?: 0 }
