@@ -33,7 +33,8 @@
 				android:contentDescription="@string/options_show_back_button"
 				android:padding="6dp"
 				android:scaleType="fitCenter"
-				android:src="@drawable/ic_keyboard" />
+				android:src="@drawable/ic_keyboard"
+				android:tint="?android:attr/colorControlNormal" />
 
 			<HorizontalScrollView
 				android:id="@+id/topHScrollView"
