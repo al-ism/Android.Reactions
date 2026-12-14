@@ -14,15 +14,40 @@ import kotlin.math.max
 object Utils {
 	val CATEGORIES = listOf("stickers", "audio", "gifs", "video")
 
+	private val ignoredFileNames = setOf(
+		"thumbs.db",
+		"desktop.ini",
+		".ds_store",
+	)
+
+	private val ignoredExtensions = setOf(
+		"txt",
+		"json",
+		"xml",
+		"md",
+		"ini",
+		"db",
+		"log",
+		"tmp",
+		"bak",
+		"nomedia",
+	)
+
 	private val extensionMimeMap = mapOf(
+		// Images & Stickers
 		"svg" to "image/svg+xml",
 		"gif" to "image/gif",
 		"png" to "image/png",
+		"apng" to "image/apng",
 		"webp" to "image/webp",
 		"jpg" to "image/jpeg",
 		"jpeg" to "image/jpeg",
+		"jfif" to "image/jpeg",
 		"heif" to "image/heif",
 		"heic" to "image/heic",
+		"bmp" to "image/bmp",
+		"avif" to "image/avif",
+		// Videos
 		"3gp" to "video/3gpp",
 		"3gpp" to "video/3gpp",
 		"mp4" to "video/mp4",
@@ -30,7 +55,17 @@ object Utils {
 		"mkv" to "video/x-matroska",
 		"webm" to "video/webm",
 		"mov" to "video/quicktime",
+		"avi" to "video/x-msvideo",
+		"mpg" to "video/mpeg",
+		"mpeg" to "video/mpeg",
+		"ogv" to "video/ogg",
+		"ts" to "video/mp2t",
+		"flv" to "video/x-flv",
+		"wmv" to "video/x-ms-wmv",
+		// Audio
 		"mp3" to "audio/mpeg",
+		"mp2" to "audio/mpeg",
+		"mpga" to "audio/mpeg",
 		"ogg" to "audio/ogg",
 		"oga" to "audio/ogg",
 		"opus" to "audio/opus",
@@ -40,6 +75,16 @@ object Utils {
 		"flac" to "audio/flac",
 		"weba" to "audio/webm",
 		"amr" to "audio/amr",
+		"awb" to "audio/amr-wb",
+		"3ga" to "audio/3gpp",
+		"mka" to "audio/x-matroska",
+		"wma" to "audio/x-ms-wma",
+		"mid" to "audio/midi",
+		"midi" to "audio/midi",
+		"aif" to "audio/aiff",
+		"aiff" to "audio/aiff",
+		"spx" to "audio/ogg",
+		"caf" to "audio/x-caf",
 	)
 
 	fun getMimeType(file: File): String? {
@@ -49,52 +94,30 @@ object Utils {
 	fun getMimeTypeFromName(fileName: String?): String? {
 		if (fileName.isNullOrBlank()) return null
 		val ext = fileName.substringAfterLast('.', "").lowercase()
-		if (ext.isEmpty()) return null
+		if (ext.isEmpty() || ext == fileName.lowercase()) return null
 		return extensionMimeMap[ext] ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
 	}
 
-	fun getSupportedMimes(): MutableList<String> {
-		return mutableListOf(
-			// Images & Stickers
-			"image/svg+xml",
-			"image/gif",
-			"image/png",
-			"image/webp",
-			"image/jpeg",
-			"image/heif",
-			"image/heic",
-			// Short Videos
-			"video/3gpp",
-			"video/mp4",
-			"video/x-matroska",
-			"video/webm",
-			"video/quicktime",
-			// Audio
-			"audio/mpeg",
-			"audio/ogg",
-			"application/ogg",
-			"audio/opus",
-			"audio/mp4",
-			"audio/m4a",
-			"audio/x-m4a",
-			"audio/aac",
-			"audio/wav",
-			"audio/x-wav",
-			"audio/flac",
-			"audio/webm",
-			"audio/amr",
-			"audio/3gpp",
-		)
+	fun isIgnoredFile(fileName: String?): Boolean {
+		if (fileName.isNullOrBlank()) return true
+		val lower = fileName.lowercase()
+		if (lower.startsWith(".") || lower in ignoredFileNames) return true
+		val ext = lower.substringAfterLast('.', "")
+		return ext.isNotEmpty() && ext != lower && ext in ignoredExtensions
+	}
+
+	fun isSupportedMime(mimeType: String?): Boolean {
+		val normalized = mimeType?.lowercase()?.substringBefore(';')?.trim() ?: return false
+		if (normalized == "application/ogg") return true
+		if (normalized == "image/vnd.adobe.photoshop") return false
+		return normalized.startsWith("image/") ||
+			normalized.startsWith("video/") ||
+			normalized.startsWith("audio/")
 	}
 
 	fun isSupportedFile(fileName: String?, mimeType: String?): Boolean {
-		val supported = getSupportedMimes()
-		val normalizedMime = mimeType?.lowercase()
-		if (normalizedMime != null && normalizedMime in supported) {
-			return true
-		}
-		val fromName = getMimeTypeFromName(fileName)
-		return fromName != null && fromName in supported
+		if (isSupportedMime(mimeType)) return true
+		return isSupportedMime(getMimeTypeFromName(fileName))
 	}
 
 	fun isAudio(file: File): Boolean = getMimeType(file)?.startsWith("audio/") == true
@@ -125,7 +148,6 @@ object Utils {
 		val canvas = Canvas(bitmap)
 		val s = safeSize.toFloat()
 
-		// Rounded dark card background
 		val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
 			color = Color.parseColor("#232730")
 			style = Paint.Style.FILL
@@ -133,7 +155,6 @@ object Utils {
 		val pad = s * 0.05f
 		canvas.drawRoundRect(RectF(pad, pad, s - pad, s - pad), s * 0.16f, s * 0.16f, bgPaint)
 
-		// Speaker + sound waves icon
 		val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
 			color = Color.parseColor("#4FC3F7")
 			style = Paint.Style.FILL
@@ -172,7 +193,6 @@ object Utils {
 			wavePaint,
 		)
 
-		// Filename label at bottom
 		val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
 			color = Color.WHITE
 			textAlign = Paint.Align.CENTER
