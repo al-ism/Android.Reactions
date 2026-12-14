@@ -8,24 +8,70 @@
 	android:fitsSystemWindows="true"
 	tools:context="com.fredhappyface.ewesticker.ImageKeyboard">
 
-	<HorizontalScrollView
-		android:id="@+id/topHScrollView"
+	<LinearLayout
+		android:id="@+id/keyboardMainColumn"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:layout_alignParentTop="true"
-		android:padding="@dimen/sticker_padding"
-		android:scrollbars="none">
+		android:orientation="vertical">
 
+		<!-- Row 1: Pinned 1-tap switch-keyboard button + Utility & Category Tabs -->
 		<LinearLayout
-			android:id="@+id/packsList"
-			android:layout_width="wrap_content"
+			android:id="@+id/topBarContainer"
+			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:orientation="horizontal" />
-	</HorizontalScrollView>
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingHorizontal="@dimen/sticker_padding"
+			android:paddingTop="@dimen/sticker_padding"
+			android:paddingBottom="4dp">
 
-	<RelativeLayout
-		android:id="@+id/packContent"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:layout_below="@id/topHScrollView" />
+			<ImageButton
+				android:id="@+id/pinnedBackButton"
+				android:layout_width="@dimen/pack_dimens"
+				android:layout_height="@dimen/pack_dimens"
+				android:background="@android:color/transparent"
+				android:contentDescription="@string/options_show_back_button"
+				android:padding="4dp"
+				android:scaleType="fitCenter"
+				android:src="@drawable/arrow_back_circle" />
+
+			<HorizontalScrollView
+				android:id="@+id/topHScrollView"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:scrollbars="none">
+
+				<LinearLayout
+					android:id="@+id/packsList"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:gravity="center_vertical"
+					android:orientation="horizontal" />
+			</HorizontalScrollView>
+		</LinearLayout>
+
+		<!-- Row 2: Scrollable Subfolder Pills with visible names -->
+		<HorizontalScrollView
+			android:id="@+id/subfoldersScrollView"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:paddingHorizontal="@dimen/sticker_padding"
+			android:paddingBottom="@dimen/sticker_padding"
+			android:scrollbars="none"
+			android:visibility="gone">
+
+			<LinearLayout
+				android:id="@+id/subfoldersList"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:gravity="center_vertical"
+				android:orientation="horizontal" />
+		</HorizontalScrollView>
+
+		<RelativeLayout
+			android:id="@+id/packContent"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+	</LinearLayout>
 </RelativeLayout>
