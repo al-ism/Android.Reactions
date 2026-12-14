@@ -331,6 +331,69 @@ object MediaStorageManager {
 		}
 	}
 
+	fun saveEditedFile(
+		context: Context,
+		originalFile: File,
+		editedTempFile: File,
+		replaceOriginal: Boolean,
+	): Result<File> {
+		val internalRoot = getInternalRoot(context)
+		val parentDir = originalFile.parentFile
+			?: return Result.failure(IOException("Invalid parent folder"))
+		val parentRelPath = try {
+			getRelativePath(internalRoot, parentDir)
+		} catch (_: Exception) {
+			""
+		}
+
+		val targetInternal: File = if (replaceOriginal) {
+			originalFile
+		} else {
+			val base = originalFile.nameWithoutExtension
+			val ext = originalFile.extension
+			val proposed = if (ext.isNotEmpty()) "${base}_trim.$ext" else "${base}_trim"
+			File(parentDir, resolveUniqueName(parentDir, proposed))
+		}
+
+		try {
+			editedTempFile.inputStream().buffered(BUFFER_SIZE).use { input ->
+				targetInternal.outputStream().buffered(BUFFER_SIZE).use { output ->
+					input.copyTo(output)
+				}
+			}
+		} catch (e: IOException) {
+			return Result.failure(e)
+		}
+
+		val treeUri = getSavedTreeUri(context)
+		if (treeUri != null) {
+			val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
+			if (rootDoc != null && rootDoc.canWrite()) {
+				val destDocDir = getOrCreateDocumentDir(rootDoc, parentRelPath)
+				if (destDocDir != null) {
+					if (replaceOriginal) {
+						destDocDir.findFile(targetInternal.name)?.delete()
+					}
+					val destDoc = destDocDir.createFile("application/octet-stream", targetInternal.name)
+					if (destDoc != null) {
+						try {
+							context.contentResolver.openOutputStream(destDoc.uri)?.use { out ->
+								targetInternal.inputStream().buffered(BUFFER_SIZE).use { input ->
+									input.copyTo(out)
+								}
+							}
+						} catch (e: IOException) {
+							XLog.e("Could not sync edited file to visible folder", e)
+						}
+					}
+				}
+			}
+		}
+
+		bumpLibraryVersion(context)
+		return Result.success(targetInternal)
+	}
+
 	fun importUriToFolder(
 		context: Context,
 		sourceUri: Uri,
