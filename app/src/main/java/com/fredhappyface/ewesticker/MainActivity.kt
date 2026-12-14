@@ -31,6 +31,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import android.view.inputmethod.InputMethodManager
 
 /** MainActivity class inherits from the AppCompatActivity class - provides the settings view */
 class MainActivity : AppCompatActivity() {
@@ -154,6 +155,11 @@ class MainActivity : AppCompatActivity() {
 	fun enableKeyboard(ignoredView: View) {
 		val intent = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
 		startActivity(intent)
+	}
+
+	fun switchKeyboard(ignoredView: View) {
+		val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+		imm.showInputMethodPicker()
 	}
 
 	/**
