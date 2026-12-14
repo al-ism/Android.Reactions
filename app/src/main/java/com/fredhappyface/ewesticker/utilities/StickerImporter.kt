@@ -18,8 +18,8 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-private const val MAX_FILES = 4096
-private const val MAX_PACK_SIZE = 256
+private const val MAX_FILES = 16384
+private const val MAX_PACK_SIZE = 2048
 private const val BUFFER_SIZE = 64 * 1024 // 64 KB
 
 class StickerImporter(
@@ -59,7 +59,6 @@ class StickerImporter(
 		val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
 		val leafNodes = fileWalk(rootDoc)
 
-		// Recreate all discovered folders (including empty category/user subfolders)
 		for (folder in discoveredFolders) {
 			File(internalRoot, folder).mkdirs()
 		}
