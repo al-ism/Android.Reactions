@@ -45,13 +45,18 @@ android {
 	}
 
 	val buildNum = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+	val releaseVer = System.getenv("RELEASE_VERSION")
+		?.trim()
+		?.removePrefix("v")
+		?.takeIf { it.isNotBlank() }
+		?: "1.0.$buildNum"
 
 	defaultConfig {
 		applicationId = "com.alism.reaktions"
 		minSdk = 26
 		targetSdk = 35
-		versionCode = 100 + buildNum
-		versionName = "1.0.$buildNum"
+		versionCode = (System.currentTimeMillis() / 60000L).toInt()
+		versionName = releaseVer
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		setProperty("archivesBaseName", "$applicationId-$versionName")
 	}
