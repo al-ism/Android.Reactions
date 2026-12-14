@@ -25,7 +25,6 @@ import com.fredhappyface.ewesticker.utilities.StickerImporter
 import com.fredhappyface.ewesticker.utilities.Toaster
 import com.fredhappyface.ewesticker.utilities.startLogger
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import io.noties.markwon.Markwon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,13 +49,6 @@ class MainActivity : AppCompatActivity() {
 
 		XLog.i("=".repeat(80))
 		XLog.i("Loaded $packageName:$localClassName")
-
-		val markwon: Markwon = Markwon.create(this)
-		val featuresText = findViewById<TextView>(R.id.features_text)
-		markwon.setMarkdown(featuresText, getString(R.string.features_text))
-
-		val linksText = findViewById<TextView>(R.id.links_text)
-		markwon.setMarkdown(linksText, getString(R.string.links_text))
 
 		this.sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this)
 		this.backupSharedPreferences =
