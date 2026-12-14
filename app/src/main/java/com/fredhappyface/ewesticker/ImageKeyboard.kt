@@ -3,6 +3,7 @@ package com.fredhappyface.ewesticker
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
@@ -14,10 +15,13 @@ import android.view.GestureDetector
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -41,6 +45,7 @@ import com.fredhappyface.ewesticker.adapter.StickerPackAdapter
 import com.fredhappyface.ewesticker.model.StickerPack
 import com.fredhappyface.ewesticker.utilities.Cache
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
+import com.fredhappyface.ewesticker.utilities.MediaTrimmer
 import com.fredhappyface.ewesticker.utilities.StickerClickListener
 import com.fredhappyface.ewesticker.utilities.StickerSender
 import com.fredhappyface.ewesticker.utilities.Toaster
@@ -98,6 +103,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 	private lateinit var gestureDetector: GestureDetector
 	private var previewPlayer: MediaPlayer? = null
+	private var previewSurface: Surface? = null
 
 	override fun onCreate() {
 		super.onCreate()
@@ -272,7 +278,6 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				)
 				.toInt()
 
-		// Clear XML tint so the neutral key icon color matches standard keyboard keys
 		val isDarkBg = ColorUtils.calculateLuminance(getColor(R.color.bg)) < 0.5
 		val defaultKeyIconColor = if (isDarkBg) Color.parseColor("#E6EAF0") else Color.parseColor("#3C4043")
 		this.pinnedBackButton.imageTintList = null
@@ -317,7 +322,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	}
 
 	override fun onFinishInput() {
-		stopPreviewAudio()
+		stopPreviewMedia()
 		XLog.i("Updating sharedPreferences based on use, and closing...")
 		val editor = this.sharedPreferences.edit()
 		editor.putString("recentCache", this.recentCache.toSharedPref())
@@ -332,11 +337,11 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	}
 
 	override fun onDestroy() {
-		stopPreviewAudio()
+		stopPreviewMedia()
 		super.onDestroy()
 	}
 
-	private fun stopPreviewAudio() {
+	private fun stopPreviewMedia() {
 		try {
 			previewPlayer?.let { player ->
 				if (player.isPlaying) {
@@ -348,24 +353,79 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		} finally {
 			previewPlayer = null
 		}
+		try {
+			previewSurface?.release()
+		} catch (_: Exception) {
+		} finally {
+			previewSurface = null
+		}
 	}
 
 	private fun playPreviewAudio(file: File) {
-		stopPreviewAudio()
+		stopPreviewMedia()
 		try {
 			previewPlayer = MediaPlayer().apply {
 				setDataSource(file.absolutePath)
 				setOnPreparedListener { it.start() }
-				setOnCompletionListener { stopPreviewAudio() }
+				setOnCompletionListener { stopPreviewMedia() }
 				setOnErrorListener { _, _, _ ->
-					stopPreviewAudio()
+					stopPreviewMedia()
 					true
 				}
 				prepareAsync()
 			}
 		} catch (e: Exception) {
 			XLog.e("Failed to play preview audio: ${file.name}", e)
-			stopPreviewAudio()
+			stopPreviewMedia()
+		}
+	}
+
+	private fun playPreviewVideo(
+		file: File,
+		surfaceTexture: SurfaceTexture,
+		textureView: TextureView,
+		maxSizePx: Int,
+		fallbackImage: View,
+		isDismissed: () -> Boolean,
+	) {
+		stopPreviewMedia()
+		if (isDismissed()) return
+		try {
+			val surface = Surface(surfaceTexture)
+			previewSurface = surface
+			previewPlayer = MediaPlayer().apply {
+				setDataSource(file.absolutePath)
+				setSurface(surface)
+				isLooping = true
+				setOnPreparedListener { mp ->
+					if (isDismissed()) {
+						stopPreviewMedia()
+						return@setOnPreparedListener
+					}
+					val vw = mp.videoWidth
+					val vh = mp.videoHeight
+					if (vw > 0 && vh > 0) {
+						val scale = min(maxSizePx.toFloat() / vw, maxSizePx.toFloat() / vh)
+						textureView.layoutParams = FrameLayout.LayoutParams(
+							(vw * scale).toInt().coerceAtLeast(1),
+							(vh * scale).toInt().coerceAtLeast(1),
+							Gravity.CENTER,
+						)
+					}
+					fallbackImage.visibility = View.INVISIBLE
+					mp.start()
+				}
+				setOnErrorListener { _, _, _ ->
+					stopPreviewMedia()
+					fallbackImage.visibility = View.VISIBLE
+					true
+				}
+				prepareAsync()
+			}
+		} catch (e: Exception) {
+			XLog.e("Failed to play preview video: ${file.name}", e)
+			stopPreviewMedia()
+			fallbackImage.visibility = View.VISIBLE
 		}
 	}
 
@@ -721,7 +781,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	}
 
 	private fun closeKeyboard() {
-		stopPreviewAudio()
+		stopPreviewMedia()
 		if (SDK_INT >= 28) {
 			this.switchToPreviousInputMethod()
 		} else {
@@ -733,7 +793,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	}
 
 	override fun onStickerClicked(sticker: File) {
-		stopPreviewAudio()
+		stopPreviewMedia()
 		this.recentCache.add(sticker.path)
 		if (this::stickerSender.isInitialized) {
 			this.stickerSender.sendSticker(sticker)
@@ -743,11 +803,11 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	private fun createContextActionButton(label: String, bgColor: Int, onClick: () -> Unit): TextView {
 		return TextView(this).apply {
 			text = label
-			setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
 			setTextColor(Color.WHITE)
 			setTypeface(null, Typeface.BOLD)
 			gravity = Gravity.CENTER
-			setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8))
+			setPadding(dpToPx(13), dpToPx(8), dpToPx(13), dpToPx(8))
 			background = GradientDrawable().apply {
 				cornerRadius = dpToPx(18).toFloat()
 				setColor(bgColor)
@@ -756,14 +816,17 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				LinearLayout.LayoutParams.WRAP_CONTENT,
 				LinearLayout.LayoutParams.WRAP_CONTENT,
 			).apply {
-				marginStart = dpToPx(6)
-				marginEnd = dpToPx(6)
+				marginStart = dpToPx(4)
+				marginEnd = dpToPx(4)
 			}
 			setOnClickListener { onClick() }
 		}
 	}
 
 	override fun onStickerLongClicked(sticker: File) {
+		stopPreviewMedia()
+		var overlayDismissed = false
+
 		val fullStickerLayout =
 			layoutInflater.inflate(R.layout.sticker_preview, this.keyboardRoot, false) as
 				RelativeLayout
@@ -778,6 +841,15 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		val fSticker = fullStickerLayout.findViewById<ImageButton>(R.id.stickerButton)
 		fSticker.layoutParams.height = previewSize
 		fSticker.layoutParams.width = previewSize
+		fSticker.visibility = View.VISIBLE
+
+		val dismissAction = {
+			if (!overlayDismissed) {
+				overlayDismissed = true
+				stopPreviewMedia()
+				this.keyboardRoot.removeView(fullStickerLayout)
+			}
+		}
 
 		if (Utils.isAudio(sticker)) {
 			fSticker.dispose()
@@ -785,6 +857,45 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				Utils.createAudioTileBitmap(sticker.nameWithoutExtension, previewSize),
 			)
 			playPreviewAudio(sticker)
+		} else if (Utils.isVideo(sticker)) {
+			// Load first frame as instant placeholder, then start live video playback on demand
+			fSticker.load(sticker)
+			val videoHolder = FrameLayout(this).apply {
+				layoutParams = RelativeLayout.LayoutParams(previewSize, previewSize).apply {
+					addRule(RelativeLayout.ALIGN_LEFT, R.id.stickerButton)
+					addRule(RelativeLayout.ALIGN_RIGHT, R.id.stickerButton)
+					addRule(RelativeLayout.ALIGN_TOP, R.id.stickerButton)
+					addRule(RelativeLayout.ALIGN_BOTTOM, R.id.stickerButton)
+				}
+				setOnClickListener { dismissAction() }
+			}
+			val textureView = TextureView(this).apply {
+				layoutParams = FrameLayout.LayoutParams(previewSize, previewSize, Gravity.CENTER)
+				surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+					override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+						playPreviewVideo(
+							file = sticker,
+							surfaceTexture = surface,
+							textureView = this@apply,
+							maxSizePx = previewSize,
+							fallbackImage = fSticker,
+							isDismissed = { overlayDismissed },
+						)
+					}
+
+					override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
+
+					override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+						stopPreviewMedia()
+						return true
+					}
+
+					override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+				}
+				setOnClickListener { dismissAction() }
+			}
+			videoHolder.addView(textureView)
+			fullStickerLayout.addView(videoHolder)
 		} else {
 			fSticker.load(sticker)
 		}
@@ -800,20 +911,8 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		} ?: ""
 		fText.text = getString(R.string.sticker_pack_info, stickerName, trimString(folderRel))
 
-		val dismissAction = {
-			stopPreviewAudio()
-			this.keyboardRoot.removeView(fullStickerLayout)
-		}
-
-		// Context menu action bar at bottom of the long-press overlay
-		val actionBar = LinearLayout(this).apply {
-			orientation = LinearLayout.HORIZONTAL
-			gravity = Gravity.CENTER
-			setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(10))
-			background = GradientDrawable().apply {
-				cornerRadius = dpToPx(22).toFloat()
-				setColor(Color.parseColor("#CC1B1F27"))
-			}
+		val actionScroll = HorizontalScrollView(this).apply {
+			isHorizontalScrollBarEnabled = false
 			layoutParams = RelativeLayout.LayoutParams(
 				RelativeLayout.LayoutParams.WRAP_CONTENT,
 				RelativeLayout.LayoutParams.WRAP_CONTENT,
@@ -821,6 +920,16 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				addRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
 				addRule(RelativeLayout.CENTER_HORIZONTAL)
 				bottomMargin = dpToPx(10)
+			}
+		}
+
+		val actionBar = LinearLayout(this).apply {
+			orientation = LinearLayout.HORIZONTAL
+			gravity = Gravity.CENTER
+			setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(8))
+			background = GradientDrawable().apply {
+				cornerRadius = dpToPx(22).toFloat()
+				setColor(Color.parseColor("#CC1B1F27"))
 			}
 		}
 
@@ -848,6 +957,14 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				)
 			},
 		)
+		if ((Utils.isAudio(sticker) || Utils.isVideo(sticker)) && MediaTrimmer.canTrim(sticker)) {
+			actionBar.addView(
+				createContextActionButton("Trim", Color.parseColor("#EF6C00")) {
+					dismissAction()
+					startActivity(MediaTrimActivity.createIntent(this, sticker))
+				},
+			)
+		}
 		actionBar.addView(
 			createContextActionButton("Delete", Color.parseColor("#C62828")) {
 				dismissAction()
@@ -860,7 +977,9 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				)
 			},
 		)
-		fullStickerLayout.addView(actionBar)
+
+		actionScroll.addView(actionBar)
+		fullStickerLayout.addView(actionScroll)
 
 		val dismiss = View.OnClickListener { dismissAction() }
 		fullStickerLayout.setOnClickListener(dismiss)
