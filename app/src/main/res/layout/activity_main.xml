@@ -39,9 +39,9 @@
 			style="@style/widthMatchHeightWrap"
 			android:orientation="vertical"
 			android:padding="@dimen/content_margin">
-			<!-- Enable Keyboard -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
 
+			<!-- Keyboard -->
+			<com.google.android.material.card.MaterialCardView style="@style/card">
 				<LinearLayout
 					style="@style/cardchild"
 					android:orientation="vertical">
@@ -57,9 +57,9 @@
 						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
+
 			<!-- Media Library -->
 			<com.google.android.material.card.MaterialCardView style="@style/card">
-
 				<LinearLayout
 					style="@style/cardchild"
 					android:orientation="vertical">
@@ -67,10 +67,6 @@
 					<TextView
 						style="@style/heading"
 						android:text="@string/update_sticker_pack_heading" />
-
-					<TextView
-						style="@style/body_text"
-						android:text="@string/update_sticker_pack_info" />
 
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
@@ -140,7 +136,7 @@
 						android:id="@+id/manageMediaBtn"
 						style="@style/button"
 						android:onClick="openMediaManager"
-						android:text="Manage Media &amp; Folders"
+						android:text="@string/manage_media_button"
 						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
 
 					<TextView
@@ -153,12 +149,11 @@
 						android:layout_width="match_parent"
 						android:layout_height="wrap_content"
 						android:visibility="gone" />
-
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
-			<!-- Options -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
 
+			<!-- Preferences -->
+			<com.google.android.material.card.MaterialCardView style="@style/card">
 				<LinearLayout
 					style="@style/cardchild"
 					android:orientation="vertical">
@@ -170,11 +165,9 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<CheckBox
 							android:id="@+id/showBackButton"
 							style="@style/checkbox" />
-
 						<TextView
 							style="@style/body_text"
 							android:paddingBottom="@dimen/content_margin"
@@ -184,11 +177,9 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<CheckBox
 							android:id="@+id/showSearchButton"
 							style="@style/checkbox" />
-
 						<TextView
 							style="@style/body_text"
 							android:paddingBottom="@dimen/content_margin"
@@ -198,11 +189,9 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<CheckBox
 							android:id="@+id/vibrate"
 							style="@style/checkbox" />
-
 						<TextView
 							style="@style/body_text"
 							android:paddingBottom="@dimen/content_margin"
@@ -212,11 +201,9 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<CheckBox
 							android:id="@+id/vertical"
 							style="@style/checkbox" />
-
 						<TextView
 							style="@style/body_text"
 							android:paddingBottom="@dimen/content_margin"
@@ -226,11 +213,9 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<CheckBox
 							android:id="@+id/restoreOnClose"
 							style="@style/checkbox" />
-
 						<TextView
 							style="@style/body_text"
 							android:paddingBottom="@dimen/content_margin"
@@ -240,11 +225,9 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<CheckBox
 							android:id="@+id/scroll"
 							style="@style/checkbox" />
-
 						<TextView
 							style="@style/body_text"
 							android:paddingBottom="@dimen/content_margin"
@@ -254,11 +237,9 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<CheckBox
 							android:id="@+id/insensitive_sort"
 							style="@style/checkbox" />
-
 						<TextView
 							style="@style/body_text"
 							android:paddingBottom="@dimen/content_margin"
@@ -268,11 +249,9 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<CheckBox
 							android:id="@+id/pngFallback"
 							style="@style/checkbox" />
-
 						<TextView
 							style="@style/body_text"
 							android:paddingBottom="@dimen/content_margin"
@@ -282,16 +261,13 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<TextView
 							style="@style/body_text"
 							android:text="@string/options_icons_per_x_lbl" />
-
 						<TextView
 							android:id="@+id/iconsPerXLbl"
 							style="@style/body_text"
 							android:textIsSelectable="false" />
-
 						<SeekBar
 							android:id="@+id/iconsPerXSb"
 							style="@style/seek_bar"
@@ -303,16 +279,13 @@
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">
-
 						<TextView
 							style="@style/body_text"
 							android:text="@string/options_icon_size_status_lbl" />
-
 						<TextView
 							android:id="@+id/iconSizeLbl"
 							style="@style/body_text"
 							android:textIsSelectable="false" />
-
 						<SeekBar
 							android:id="@+id/iconSizeSb"
 							style="@style/seek_bar"
@@ -322,119 +295,38 @@
 					</LinearLayout>
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
-			<!-- Info -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
 
+			<!-- About -->
+			<com.google.android.material.card.MaterialCardView style="@style/card">
 				<LinearLayout
 					style="@style/cardchild"
 					android:orientation="vertical">
 
 					<TextView
 						style="@style/heading"
-						android:text="@string/info_heading" />
+						android:text="@string/about_heading" />
+
+					<LinearLayout
+						style="@style/widthMatchHeightWrap"
+						android:layout_marginHorizontal="@dimen/zero"
+						android:orientation="horizontal">
+
+						<TextView
+							style="@style/body_text"
+							android:layout_marginVertical="@dimen/zero"
+							android:text="@string/version_label" />
+
+						<TextView
+							android:id="@+id/versionText"
+							style="@style/body_text"
+							android:layout_marginVertical="@dimen/zero"
+							android:text="@string/version_text" />
+					</LinearLayout>
 
 					<TextView
 						style="@style/body_text"
-						android:text="@string/info_text" />
-				</LinearLayout>
-			</com.google.android.material.card.MaterialCardView>
-			<!-- Features -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
-
-				<LinearLayout
-					style="@style/cardchild"
-					android:orientation="vertical">
-
-					<TextView
-						style="@style/heading"
-						android:text="@string/features_heading" />
-
-					<TextView
-						style="@style/body_text"
-						android:id="@+id/features_text"
-						android:text="@string/features_text" />
-				</LinearLayout>
-			</com.google.android.material.card.MaterialCardView>
-			<!-- How to use -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
-
-				<LinearLayout
-					style="@style/cardchild"
-					android:orientation="vertical">
-
-					<TextView
-						style="@style/heading"
-						android:text="@string/how_to_use_heading" />
-
-					<TextView
-						style="@style/body_text"
-						android:text="@string/how_to_use_text" />
-				</LinearLayout>
-			</com.google.android.material.card.MaterialCardView>
-			<!-- License -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
-
-				<LinearLayout
-					style="@style/cardchild"
-					android:orientation="vertical">
-
-					<TextView
-						style="@style/heading"
-						android:text="@string/license_heading" />
-
-					<TextView
-						style="@style/body_text"
+						android:layout_marginTop="4dp"
 						android:text="@string/license_text" />
-				</LinearLayout>
-			</com.google.android.material.card.MaterialCardView>
-			<!-- Links -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
-
-				<LinearLayout
-					style="@style/cardchild"
-					android:orientation="vertical">
-
-					<TextView
-						style="@style/heading"
-						android:text="@string/links_heading" />
-
-					<TextView
-						style="@style/body_text"
-						android:autoLink="web"
-						android:linksClickable="true"
-						android:id="@+id/links_text"
-						android:text="@string/links_text" />
-				</LinearLayout>
-			</com.google.android.material.card.MaterialCardView>
-			<!-- Version -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
-
-				<LinearLayout
-					style="@style/cardchild"
-					android:orientation="vertical">
-
-					<TextView
-						style="@style/heading"
-						android:text="@string/version_heading" />
-
-					<TextView
-						style="@style/body_text"
-						android:autoLink="web"
-						android:linksClickable="true"
-						android:id="@+id/versionText"
-						android:text="@string/version_text" />
-				</LinearLayout>
-			</com.google.android.material.card.MaterialCardView>
-			<!-- Logs -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
-
-				<LinearLayout
-					style="@style/cardchild"
-					android:orientation="vertical">
-
-					<TextView
-						style="@style/heading"
-						android:text="@string/logs_heading" />
 
 					<Button
 						style="@style/button"
@@ -445,7 +337,6 @@
 			</com.google.android.material.card.MaterialCardView>
 
 		</LinearLayout>
-
 	</androidx.core.widget.NestedScrollView>
 
 	<com.google.android.material.floatingactionbutton.FloatingActionButton
