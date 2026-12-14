@@ -18,24 +18,25 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Decode signing keystore
+        if: ${{ secrets.SIGNING_KEY_BASE64 != '' }}
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        run: |
+          echo "$SIGNING_KEY_BASE64" | base64 --decode > app/reaktions.jks
+
       - name: Build Debug APK
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Inspect APK Structure and Signature
-        run: |
-          APK_FILE=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
-          ls -lh "$APK_FILE"
-          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          echo "=== ZIP ALIGNMENT ==="
-          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK_FILE" | tail -n 5 || echo "ALIGNMENT FAILED"
-          echo "=== APK SIGNATURE ==="
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_FILE" || echo "SIGNATURE VERIFICATION FAILED"
-          echo "=== APK BADGING ==="
-          "$BUILD_TOOLS/aapt2" dump badging "$APK_FILE" | head -n 40
-          echo "=== COMPILED MANIFEST ==="
-          "$BUILD_TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK_FILE"
+      - name: Clean up keystore
+        if: always()
+        run: rm -f app/reaktions.jks
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
