@@ -84,18 +84,10 @@ object WebpConverter {
 
 		return try {
 			when (targetFormat) {
-				TargetFormat.KEEP_WEBP -> {
-					outputFile.writeBytes(bytes)
-				}
-				TargetFormat.PNG -> {
-					convertToPng(bytes, parsed, outputFile)
-				}
-				TargetFormat.GIF -> {
-					convertToGif(bytes, parsed, outputFile)
-				}
-				TargetFormat.MP4 -> {
-					convertToMp4(bytes, parsed, outputFile)
-				}
+				TargetFormat.KEEP_WEBP -> outputFile.writeBytes(bytes)
+				TargetFormat.PNG -> convertToPng(bytes, parsed, outputFile)
+				TargetFormat.GIF -> convertToGif(bytes, parsed, outputFile)
+				TargetFormat.MP4 -> convertToMp4(bytes, parsed, outputFile)
 			}
 			Result.success(outputFile)
 		} catch (e: Exception) {
@@ -221,7 +213,7 @@ object WebpConverter {
 		if (hasAlphaChunk) {
 			out.write("VP8X".toByteArray(Charsets.US_ASCII))
 			writeInt32LE(out, 10)
-			out.write(0x10) // Alpha flag
+			out.write(0x10)
 			out.write(0)
 			out.write(0)
 			out.write(0)
@@ -236,7 +228,7 @@ object WebpConverter {
 		return out.toByteArray()
 	}
 
-	private fun writeInt16LE(out: OutputStream, value: Int) {
+	internal fun writeInt16LE(out: OutputStream, value: Int) {
 		out.write(value and 0xFF)
 		out.write((value ushr 8) and 0xFF)
 	}
@@ -406,7 +398,6 @@ object WebpConverter {
 		val srcW = parsed.info.width.takeIf { it > 0 } ?: 512
 		val srcH = parsed.info.height.takeIf { it > 0 } ?: 512
 		val (scaledW, scaledH) = fitDimensions(srcW, srcH, MAX_MP4_DIM)
-		// Align to multiples of 16 for broad hardware H.264 encoder compatibility
 		val encW = (((scaledW + 8) / 16) * 16).coerceIn(64, MAX_MP4_DIM)
 		val encH = (((scaledH + 8) / 16) * 16).coerceIn(64, MAX_MP4_DIM)
 
@@ -485,7 +476,7 @@ object WebpConverter {
 
 			streamCompositedFrames(bytes, parsed, MAX_MP4_DIM) { frameBmp, durationMs, _, _ ->
 				val repeatCount = if (!parsed.info.isAnimated) {
-					15 // 0.5s clip if user saves a static WebP into video/ as MP4
+					15
 				} else {
 					(durationMs / 33.33).roundToInt().coerceIn(1, 90)
 				}
@@ -541,10 +532,6 @@ object WebpConverter {
 		}
 	}
 
-	/**
-	 * Lightweight GIF89a encoder with per-frame 5-5-5 median-cut quantization
-	 * (255 colors + reserved transparent index 255) and streaming LZW compression.
-	 */
 	private class SimpleGifEncoder(
 		private val out: OutputStream,
 		private val width: Int,
@@ -555,7 +542,6 @@ object WebpConverter {
 		private val colorMap = IntArray(32768)
 		private val palette = ByteArray(256 * 3)
 
-		// LZW hash table (generation-stamped for O(1) clear)
 		private val hashSize = 8197
 		private val hashKeys = IntArray(hashSize)
 		private val hashValues = IntArray(hashSize)
@@ -569,20 +555,19 @@ object WebpConverter {
 
 		fun writeHeader() {
 			out.write("GIF89a".toByteArray(Charsets.US_ASCII))
-			writeInt16LE(out, width)
-			writeInt16LE(out, height)
-			out.write(0x70) // No global color table, 8-bit color resolution
-			out.write(0x00) // Background color index
-			out.write(0x00) // Pixel aspect ratio
+			WebpConverter.writeInt16LE(out, width)
+			WebpConverter.writeInt16LE(out, height)
+			out.write(0x70)
+			out.write(0x00)
+			out.write(0x00)
 
-			// Netscape 2.0 Application Extension for infinite looping
 			out.write(0x21)
 			out.write(0xFF)
 			out.write(0x0B)
 			out.write("NETSCAPE2.0".toByteArray(Charsets.US_ASCII))
 			out.write(0x03)
 			out.write(0x01)
-			writeInt16LE(out, 0) // Loop forever
+			WebpConverter.writeInt16LE(out, 0)
 			out.write(0x00)
 		}
 
@@ -609,35 +594,31 @@ object WebpConverter {
 				}
 			}
 
-			// Graphic Control Extension: disposal = 2 (restore background), transparent flag = 1
 			val delayCs = (durationMs / 10).coerceIn(2, 65535)
 			out.write(0x21)
 			out.write(0xF9)
 			out.write(0x04)
 			out.write(0x09)
-			writeInt16LE(out, delayCs)
+			WebpConverter.writeInt16LE(out, delayCs)
 			out.write(transparentIndex)
 			out.write(0x00)
 
-			// Image Descriptor with 256-color Local Color Table
 			out.write(0x2C)
-			writeInt16LE(out, 0)
-			writeInt16LE(out, 0)
-			writeInt16LE(out, w)
-			writeInt16LE(out, h)
+			WebpConverter.writeInt16LE(out, 0)
+			WebpConverter.writeInt16LE(out, 0)
+			WebpConverter.writeInt16LE(out, w)
+			WebpConverter.writeInt16LE(out, h)
 			out.write(0x87)
 
-			// Local Color Table
 			out.write(palette)
 
-			// Image Data (LZW minimum code size = 8)
 			out.write(0x08)
 			encodeLzw(indexed)
-			out.write(0x00) // Block terminator
+			out.write(0x00)
 		}
 
 		fun finish() {
-			out.write(0x3B) // GIF Trailer
+			out.write(0x3B)
 			out.flush()
 		}
 
@@ -809,4 +790,74 @@ object WebpConverter {
 				bitCount = 0
 			}
 			if (subBlockPos > 0) {
-				out
+				out.write(subBlockPos)
+				out.write(subBlock, 0, subBlockPos)
+				subBlockPos = 0
+			}
+		}
+
+		private fun encodeLzw(indexed: ByteArray) {
+			val clearCode = 256
+			val eoiCode = 257
+			var nextCode = 258
+			var codeSize = 9
+
+			subBlockPos = 0
+			bitBuffer = 0
+			bitCount = 0
+			clearLzwTable()
+			emitBits(clearCode, codeSize)
+
+			if (indexed.isEmpty()) {
+				emitBits(eoiCode, codeSize)
+				flushBits()
+				return
+			}
+
+			var prefix = indexed[0].toInt() and 0xFF
+
+			for (i in 1 until indexed.size) {
+				val k = indexed[i].toInt() and 0xFF
+				val combined = (prefix shl 8) or k
+				var slot = ((combined * 2654435761L).toInt() and 0x7FFFFFFF) % hashSize
+				var found = -1
+
+				while (hashStamps[slot] == hashGeneration) {
+					if (hashKeys[slot] == combined) {
+						found = hashValues[slot]
+						break
+					}
+					slot++
+					if (slot == hashSize) slot = 0
+				}
+
+				if (found >= 0) {
+					prefix = found
+				} else {
+					emitBits(prefix, codeSize)
+					if (nextCode < 4096) {
+						if (nextCode == (1 shl codeSize) && codeSize < 12) {
+							codeSize++
+						}
+						hashStamps[slot] = hashGeneration
+						hashKeys[slot] = combined
+						hashValues[slot] = nextCode++
+					} else {
+						emitBits(clearCode, codeSize)
+						clearLzwTable()
+						nextCode = 258
+						codeSize = 9
+					}
+					prefix = k
+				}
+			}
+
+			emitBits(prefix, codeSize)
+			if (nextCode == (1 shl codeSize) && codeSize < 12) {
+				codeSize++
+			}
+			emitBits(eoiCode, codeSize)
+			flushBits()
+		}
+	}
+}
