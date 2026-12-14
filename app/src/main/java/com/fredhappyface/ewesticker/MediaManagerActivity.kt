@@ -7,6 +7,7 @@ import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.text.TextUtils
@@ -27,6 +28,7 @@ import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.ColorUtils
@@ -60,6 +62,7 @@ class MediaManagerActivity : AppCompatActivity() {
 
 	private lateinit var internalRoot: File
 	private lateinit var topBar: LinearLayout
+	private lateinit var importBtn: Button
 	private lateinit var categoryRow: LinearLayout
 	private lateinit var subfolderRow: LinearLayout
 	private lateinit var emptyView: TextView
@@ -71,6 +74,13 @@ class MediaManagerActivity : AppCompatActivity() {
 	private var loadedLibraryVersion = -1L
 	private var previewPlayer: MediaPlayer? = null
 	private var previewSurface: Surface? = null
+
+	private val importFilesLauncher =
+		registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+			if (uris.isNotEmpty()) {
+				importSelectedFiles(uris)
+			}
+		}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -138,23 +148,48 @@ class MediaManagerActivity : AppCompatActivity() {
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
 			setTextColor(getColor(R.color.onAccent))
 			setTypeface(null, Typeface.BOLD)
-			setPadding(dp(8), dp(4), dp(12), dp(4))
+			setPadding(dp(6), dp(4), dp(10), dp(4))
 			setOnClickListener { finish() }
 		}
 		topBar.addView(backBtn)
 
 		val titleView = TextView(this).apply {
 			text = "Media Manager"
-			setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
 			setTextColor(getColor(R.color.onAccent))
 			setTypeface(null, Typeface.BOLD)
+			maxLines = 1
+			ellipsize = TextUtils.TruncateAt.END
 			layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
 		}
 		topBar.addView(titleView)
 
+		importBtn = Button(this).apply {
+			text = "Import"
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+			minWidth = 0
+			minimumWidth = 0
+			setPadding(dp(10), dp(4), dp(10), dp(4))
+			layoutParams = LinearLayout.LayoutParams(
+				LinearLayout.LayoutParams.WRAP_CONTENT,
+				LinearLayout.LayoutParams.WRAP_CONTENT,
+			).apply {
+				marginEnd = dp(6)
+			}
+			setOnClickListener {
+				importFilesLauncher.launch(
+					arrayOf("image/*", "video/*", "audio/*", "application/ogg"),
+				)
+			}
+		}
+		topBar.addView(importBtn)
+
 		val newFolderBtn = Button(this).apply {
 			text = "+ Folder"
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+			minWidth = 0
+			minimumWidth = 0
+			setPadding(dp(10), dp(4), dp(10), dp(4))
 			setOnClickListener { promptCreateSubfolder() }
 		}
 		topBar.addView(newFolderBtn)
@@ -210,7 +245,7 @@ class MediaManagerActivity : AppCompatActivity() {
 		contentFrame.addView(recyclerView)
 
 		emptyView = TextView(this).apply {
-			text = "This folder is empty.\nShare media to Reaktions or drop files in your root folder."
+			text = "This folder is empty.\nTap Import above, share media to Reaktions, or drop files in your root folder."
 			gravity = Gravity.CENTER
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
 			setTextColor(if (isDarkTheme()) Color.parseColor("#AAB2C0") else Color.parseColor("#5F6368"))
@@ -252,6 +287,49 @@ class MediaManagerActivity : AppCompatActivity() {
 		}
 
 		setContentView(frameRoot)
+	}
+
+	private fun resolveImportTargetFolder(): String {
+		return when {
+			!activeFolder.startsWith(MANAGER_ALL_PREFIX) -> activeFolder
+			activeCategory in Utils.CATEGORIES -> activeCategory
+			else -> foldersForCategory(activeCategory).firstOrNull() ?: "stickers"
+		}
+	}
+
+	private fun importSelectedFiles(uris: List<Uri>) {
+		val targetFolder = resolveImportTargetFolder()
+		importBtn.isEnabled = false
+		importBtn.text = "Importing…"
+
+		lifecycleScope.launch(Dispatchers.IO) {
+			var savedCount = 0
+			for (uri in uris) {
+				val result = MediaStorageManager.importUriToFolder(
+					context = applicationContext,
+					sourceUri = uri,
+					targetFolderRelativePath = targetFolder,
+				)
+				if (result.isSuccess) {
+					savedCount++
+				}
+			}
+
+			withContext(Dispatchers.Main) {
+				importBtn.isEnabled = true
+				importBtn.text = "Import"
+
+				val message = when {
+					savedCount == uris.size -> "Imported $savedCount item(s) to $targetFolder"
+					savedCount > 0 -> "Imported $savedCount of ${uris.size} items to $targetFolder"
+					else -> "Could not import selected file(s)"
+				}
+				Toast.makeText(this@MediaManagerActivity, message, Toast.LENGTH_LONG).show()
+				if (savedCount > 0) {
+					refreshAll()
+				}
+			}
+		}
 	}
 
 	private fun categoryOf(folderPath: String): String {
@@ -770,7 +848,7 @@ class MediaManagerActivity : AppCompatActivity() {
 			previewPlayer = MediaPlayer().apply {
 				setDataSource(file.absolutePath)
 				setOnPreparedListener { it.start() }
-				setOnCompletionListener { stopPreviewMedia() }
+				setOnCompletionListener { stopPreviewAudio() }
 				setOnErrorListener { _, _, _ ->
 					stopPreviewMedia()
 					true
@@ -780,6 +858,10 @@ class MediaManagerActivity : AppCompatActivity() {
 		} catch (_: Exception) {
 			stopPreviewMedia()
 		}
+	}
+
+	private fun stopPreviewAudio() {
+		stopPreviewMedia()
 	}
 
 	private fun playPreviewVideo(
