@@ -3,6 +3,7 @@ package com.fredhappyface.ewesticker
 import android.content.Context
 import android.content.SharedPreferences
 import android.inputmethodservice.InputMethodService
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.Build.VERSION.SDK_INT
 import android.view.GestureDetector
@@ -26,15 +27,18 @@ import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.decode.SvgDecoder
 import coil.decode.VideoFrameDecoder
+import coil.dispose
 import coil.imageLoader
 import coil.load
 import com.elvishew.xlog.XLog
 import com.fredhappyface.ewesticker.adapter.StickerPackAdapter
 import com.fredhappyface.ewesticker.model.StickerPack
 import com.fredhappyface.ewesticker.utilities.Cache
+import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.StickerClickListener
 import com.fredhappyface.ewesticker.utilities.StickerSender
 import com.fredhappyface.ewesticker.utilities.Toaster
+import com.fredhappyface.ewesticker.utilities.Utils
 import com.fredhappyface.ewesticker.utilities.startLogger
 import java.io.File
 import kotlin.math.abs
@@ -43,13 +47,7 @@ import kotlin.math.min
 private const val SWIPE_THRESHOLD = 1
 private const val SWIPE_VELOCITY_THRESHOLD = 1
 
-/**
- * ImageKeyboard class inherits from the InputMethodService class - provides the keyboard
- * functionality
- */
 class ImageKeyboard : InputMethodService(), StickerClickListener {
-	// onCreate
-	//  Shared Preferences
 	private lateinit var sharedPreferences: SharedPreferences
 	private lateinit var backupSharedPreferences: SharedPreferences
 	private var restoreOnClose = false
@@ -61,24 +59,19 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	private var insensitiveSort = false
 	private var isPngFallback = true
 
-	//  Constants
 	private lateinit var internalDir: File
 	private var totalIconPadding = 0
 	private lateinit var toaster: Toaster
 
-	//  Load Packs
 	private lateinit var loadedPacks: HashMap<String, StickerPack>
 	private var allStickers: List<File> = listOf()
 	private var activePack = ""
 
-	//  Caches
 	private var compatCache = Cache()
 	private var recentCache = Cache()
 
-	// onStartInput
 	private lateinit var stickerSender: StickerSender
 
-	// onCreateInputView
 	private lateinit var keyboardRoot: ViewGroup
 	private lateinit var packsList: ViewGroup
 	private lateinit var packContent: ViewGroup
@@ -87,15 +80,9 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	private var qwertyWidth = 0
 
 	private lateinit var gestureDetector: GestureDetector
+	private var previewPlayer: MediaPlayer? = null
 
-	/**
-	 * When the activity is created...
-	 * - ensure coil can decode (and display) animated images
-	 * - set the internal sticker dir, icon-padding, icon-size, icons-per-col, caches and
-	 * loaded-packs
-	 */
 	override fun onCreate() {
-		// Misc
 		super.onCreate()
 		startLogger(filesDir)
 
@@ -103,7 +90,6 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		XLog.i("Loaded $packageName:${javaClass.name}")
 
 		val scale = baseContext.resources.displayMetrics.density
-		// Setup coil
 		val imageLoader =
 			ImageLoader.Builder(baseContext)
 				.components {
@@ -117,13 +103,10 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				}
 				.build()
 		Coil.setImageLoader(imageLoader)
-		//  Shared Preferences
+
 		this.sharedPreferences = PreferenceManager.getDefaultSharedPreferences(baseContext)
 		this.backupSharedPreferences =
 			this.getSharedPreferences("backup_prefs", Context.MODE_PRIVATE)
-
-		XLog.i("Loading private shared preferences: ${this.sharedPreferences.all}")
-		XLog.i("Loading backup shared preferences: ${this.backupSharedPreferences.all}")
 
 		this.restoreOnClose = this.backupSharedPreferences.getBoolean("restoreOnClose", false)
 		this.vertical = this.backupSharedPreferences.getBoolean("vertical", false)
@@ -135,8 +118,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		this.iconsPerX = this.backupSharedPreferences.getInt("iconsPerX", 3)
 		this.totalIconPadding =
 			(resources.getDimension(R.dimen.sticker_padding) * 2 * (this.iconsPerX + 1)).toInt()
-		//  Constants
-		this.internalDir = File(filesDir, "stickers")
+		this.internalDir = MediaStorageManager.getInternalRoot(this)
 		this.iconSize =
 			(
 				if (this.vertical) {
@@ -146,24 +128,11 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				}
 				).toInt()
 		this.toaster = Toaster(baseContext)
-		//  Load Packs
-		this.loadedPacks = HashMap()
-		val packs =
-			this.internalDir.listFiles { obj: File ->
-				obj.isDirectory && !obj.absolutePath.contains("__compatSticker__")
-			}
-				?: arrayOf()
-		for (file in packs) {
-			val pack = StickerPack(file)
-			if (pack.stickerList.isNotEmpty()) {
-				this.loadedPacks[file.name] = pack
-			}
-			this.allStickers += pack.stickerList
-		}
+
+		loadPacksRecursively()
 
 		XLog.i("Loaded all packs: [${this.loadedPacks.keys.joinToString(", ")}]")
 		this.activePack = this.sharedPreferences.getString("activePack", "").toString()
-		//  Caches
 		this.sharedPreferences.getString("recentCache", "")?.let {
 			this.recentCache.fromSharedPref(it)
 		}
@@ -173,14 +142,33 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		window.window?.navigationBarColor = getColor(R.color.bg)
 	}
 
-	/**
-	 * When the keyboard is first drawn...
-	 * - inflate keyboardLayout
-	 * - set the keyboard height
-	 * - create pack icons
-	 *
-	 * @return View keyboardLayout
-	 */
+	private fun loadPacksRecursively() {
+		this.loadedPacks = HashMap()
+		val collected = mutableListOf<File>()
+		if (!this.internalDir.exists()) {
+			this.allStickers = emptyList()
+			return
+		}
+
+		this.internalDir.walkTopDown().forEach { dir ->
+			if (dir.isDirectory && dir != this.internalDir && !dir.absolutePath.contains("__compatSticker__")) {
+				val relPath = MediaStorageManager.getRelativePath(this.internalDir, dir)
+				val pack = StickerPack(dir, relPath)
+				if (pack.stickerList.isNotEmpty()) {
+					this.loadedPacks[relPath] = pack
+					collected.addAll(pack.stickerList)
+				}
+			}
+		}
+		this.allStickers = collected
+	}
+
+	private fun getSortedPackNames(): List<String> {
+		val comparator = compareBy<String> { Utils.categoryOrder(it) }
+			.then(if (this.insensitiveSort) String.CASE_INSENSITIVE_ORDER else naturalOrder())
+		return this.loadedPacks.keys.sortedWith(comparator)
+	}
+
 	override fun onCreateInputView(): View {
 		val keyboardLayout = View.inflate(baseContext, R.layout.keyboard_layout, null)
 		gestureDetector = GestureDetector(baseContext, GestureListener())
@@ -208,21 +196,8 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		return keyboardLayout
 	}
 
-	/**
-	 * Disable full-screen mode as content will likely be hidden by the IME.
-	 *
-	 * @return Boolean false
-	 */
-	override fun onEvaluateFullscreenMode(): Boolean {
-		return false
-	}
+	override fun onEvaluateFullscreenMode(): Boolean = false
 
-	/**
-	 * When entering some input field update the list of supported-mimes
-	 *
-	 * @param info
-	 * @param restarting
-	 */
 	override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
 		this.stickerSender = StickerSender(
 			this.baseContext,
@@ -236,8 +211,8 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		)
 	}
 
-	/** When leaving some input field update the caches */
 	override fun onFinishInput() {
+		stopPreviewAudio()
 		XLog.i("Updating sharedPreferences based on use, and closing...")
 		val editor = this.sharedPreferences.edit()
 		editor.putString("recentCache", this.recentCache.toSharedPref())
@@ -250,29 +225,60 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		}
 	}
 
-	/**
-	 * Swap the pack layout every time a pack is selected. If already cached use that otherwise
-	 * create the pack layout
-	 *
-	 * @param packName String
-	 */
+	override fun onDestroy() {
+		stopPreviewAudio()
+		super.onDestroy()
+	}
+
+	private fun stopPreviewAudio() {
+		try {
+			previewPlayer?.let { player ->
+				if (player.isPlaying) {
+					player.stop()
+				}
+				player.release()
+			}
+		} catch (_: Exception) {
+		} finally {
+			previewPlayer = null
+		}
+	}
+
+	private fun playPreviewAudio(file: File) {
+		stopPreviewAudio()
+		try {
+			previewPlayer = MediaPlayer().apply {
+				setDataSource(file.absolutePath)
+				setOnPreparedListener { it.start() }
+				setOnCompletionListener { stopPreviewAudio() }
+				setOnErrorListener { _, _, _ ->
+					stopPreviewAudio()
+					true
+				}
+				prepareAsync()
+			}
+		} catch (e: Exception) {
+			XLog.e("Failed to play preview audio: ${file.name}", e)
+			stopPreviewAudio()
+		}
+	}
+
 	private fun switchPackLayout(packName: String) {
 		XLog.i("Switching pack to '$packName'")
 		this.activePack = packName
 		for (packCard in this.packsList) {
 			val packButton = packCard.findViewById<ImageButton>(R.id.stickerButton)
 			if (packButton.tag == packName) {
-				(packButton as ImageButton).setColorFilter(getColor(R.color.accent_a))
+				packButton.setColorFilter(getColor(R.color.accent_a))
 			} else {
-				(packButton as ImageButton).setColorFilter(getColor(R.color.transparent))
+				packButton.setColorFilter(getColor(R.color.transparent))
 			}
 		}
 
-		val stickers: Array<File>
-		if (packName == "__recentSticker__") {
-			stickers = this.recentCache.toFiles().reversedArray()
+		val stickers: Array<File> = if (packName == "__recentSticker__") {
+			this.recentCache.toFiles().filter { it.exists() }.reversed().toTypedArray()
 		} else {
-			stickers = loadedPacks[packName]?.stickerList ?: return
+			loadedPacks[packName]?.stickerList ?: return
 		}
 		val recyclerView = RecyclerView(this)
 		val adapter = StickerPackAdapter(
@@ -280,7 +286,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			stickers,
 			this,
 			gestureDetector,
-			this.vibrate
+			this.vibrate,
 		)
 		val layoutManager = GridLayoutManager(
 			this,
@@ -294,17 +300,14 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		packContent.addView(recyclerView)
 	}
 
-	/**
-	 * Set the current tab to the search page/ view
-	 */
 	private fun searchView() {
 		XLog.i("Switching to search")
 		for (packCard in this.packsList) {
 			val packButton = packCard.findViewById<ImageButton>(R.id.stickerButton)
 			if (packButton.tag == "__search__") {
-				(packButton as ImageButton).setColorFilter(getColor(R.color.accent_a))
+				packButton.setColorFilter(getColor(R.color.accent_a))
 			} else {
-				(packButton as ImageButton).setColorFilter(getColor(R.color.transparent))
+				packButton.setColorFilter(getColor(R.color.transparent))
 			}
 		}
 
@@ -324,7 +327,10 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		searchResults.layoutParams.height = searchResultsHeight.toInt()
 
 		fun searchStickers(query: String): List<File> {
-			return this.allStickers.filter { it.name.contains(query, ignoreCase = true) }
+			return this.allStickers.filter {
+				it.name.contains(query, ignoreCase = true) ||
+					(it.parentFile?.name?.contains(query, ignoreCase = true) == true)
+			}
 		}
 
 		fun updateSearchResults(stickers: List<File>) {
@@ -350,20 +356,17 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 		fun searchAppend(char: String) {
 			searchText.append(char)
-			val query = searchText.text.toString()
-			updateSearchResults(searchStickers(query))
+			updateSearchResults(searchStickers(searchText.text.toString()))
 		}
 
-		fun searchBack(char: String) {
+		fun searchBack(@Suppress("UNUSED_PARAMETER") char: String) {
 			if (searchText.text.isNotEmpty()) {
-				val newText = searchText.text.substring(0, searchText.text.length - 1)
-				searchText.text = newText
+				searchText.text = searchText.text.substring(0, searchText.text.length - 1)
 			}
-			val query = searchText.text.toString()
-			updateSearchResults(searchStickers(query))
+			updateSearchResults(searchStickers(searchText.text.toString()))
 		}
 
-		fun searchClear(char: String) {
+		fun searchClear(@Suppress("UNUSED_PARAMETER") char: String) {
 			searchText.text = ""
 			searchResults.removeAllViews()
 		}
@@ -401,8 +404,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 		fun addRow(row: LinearLayout, chars: List<String>, secondaryChars: List<String>) {
 			for ((index, key) in chars.withIndex()) {
-				val button = addKey(key, secondaryChars[index])
-				row.addView(button)
+				row.addView(addKey(key, secondaryChars[index]))
 			}
 		}
 
@@ -426,12 +428,6 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		packContent.addView(qwertyLayout)
 	}
 
-	/**
-	 * Adds a pack button to the packsList/ tab bar.
-	 *
-	 * @param tag The pack name associated with the pack button.
-	 * @return The ImageButton representing the added pack button.
-	 */
 	private fun addPackButton(tag: String): ImageButton {
 		val packCard = layoutInflater.inflate(R.layout.sticker_card, this.packsList, false)
 		val packButton = packCard.findViewById<ImageButton>(R.id.stickerButton)
@@ -441,46 +437,49 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		return packButton
 	}
 
-	/** Create the pack icons (image buttons) that when tapped switch the pack (switchPackLayout) */
 	private fun createPackIcons() {
 		this.packsList.removeAllViewsInLayout()
-		// Back button
 		if (this.backupSharedPreferences.getBoolean("showBackButton", true)) {
 			val backButton = addPackButton("__back__")
 			backButton.load(getDrawable(R.drawable.arrow_back_circle))
-			backButton.setOnClickListener {
-				closeKeyboard()
-			}
+			backButton.setOnClickListener { closeKeyboard() }
 		}
 
-		// Search
 		if (this.backupSharedPreferences.getBoolean("showSearchButton", true)) {
 			val searchButton = addPackButton("__search__")
 			searchButton.load(getDrawable(R.drawable.search_circle))
-			searchButton.setOnClickListener {
-				searchView()
-			}
+			searchButton.setOnClickListener { searchView() }
 		}
-		// Recent
+
 		val recentPackName = "__recentSticker__"
 		val recentButton = addPackButton(recentPackName)
 		recentButton.load(getDrawable(R.drawable.time))
 		recentButton.setOnClickListener { switchPackLayout(recentPackName) }
-		// Packs
-		val sortedPackNames = if (this.insensitiveSort) {
-			this.loadedPacks.keys.sortedWith(String.CASE_INSENSITIVE_ORDER)
-		} else {
-			this.loadedPacks.keys.sorted()
-		}.toTypedArray()
 
-		for (sortedPackName in sortedPackNames) {
-			val packButton = addPackButton(sortedPackName)
-			packButton.load(this.loadedPacks[sortedPackName]?.thumbSticker)
-			packButton.setOnClickListener { switchPackLayout(sortedPackName) }
+		val sortedPackNames = getSortedPackNames()
+		val tabSizePx = resources.getDimensionPixelSize(R.dimen.pack_dimens)
+
+		for (packPath in sortedPackNames) {
+			val pack = this.loadedPacks[packPath] ?: continue
+			val packButton = addPackButton(packPath)
+			val thumb = pack.thumbSticker
+			if (thumb == null || Utils.isAudio(thumb)) {
+				packButton.dispose()
+				packButton.setImageBitmap(
+					Utils.createFolderTabBitmap(pack.name, pack.category, tabSizePx),
+				)
+			} else {
+				packButton.load(thumb)
+			}
+			packButton.setOnClickListener { switchPackLayout(packPath) }
 		}
 
 		val targetPack =
-			if (activePack in sortedPackNames + recentPackName) activePack else sortedPackNames.firstOrNull()
+			if (activePack in sortedPackNames || activePack == recentPackName) {
+				activePack
+			} else {
+				sortedPackNames.firstOrNull()
+			}
 
 		if (sortedPackNames.isNotEmpty()) {
 			targetPack?.let { switchPackLayout(it) }
@@ -488,6 +487,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	}
 
 	private fun closeKeyboard() {
+		stopPreviewAudio()
 		if (SDK_INT >= 28) {
 			this.switchToPreviousInputMethod()
 		} else {
@@ -498,30 +498,16 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		}
 	}
 
-	/**
-	 * onStickerClicked
-	 *
-	 * When a sticker is tapped/ clicked. Update the cache and send the sticker
-	 *
-	 *  @param sticker: File
-	 */
 	override fun onStickerClicked(sticker: File) {
+		stopPreviewAudio()
 		this.recentCache.add(sticker.path)
 		this.stickerSender.sendSticker(sticker)
 	}
 
-	/**
-	 * onStickerLongClicked
-	 *
-	 * When a sticker is long tapped/ clicked. Attach a new view to see an enlarged version of the sticker
-	 *
-	 *  @param sticker: File
-	 */
 	override fun onStickerLongClicked(sticker: File) {
 		val fullStickerLayout =
 			layoutInflater.inflate(R.layout.sticker_preview, this.keyboardRoot, false) as
 				RelativeLayout
-		// Set dimens + load image
 		fullStickerLayout.layoutParams.height =
 			this.keyboardHeight +
 				(
@@ -531,41 +517,55 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		val fSticker = fullStickerLayout.findViewById<ImageButton>(R.id.stickerButton)
 		fSticker.layoutParams.height = this.fullIconSize
 		fSticker.layoutParams.width = this.fullIconSize
-		fSticker.load(sticker)
+
+		if (Utils.isAudio(sticker)) {
+			fSticker.dispose()
+			fSticker.setImageBitmap(
+				Utils.createAudioTileBitmap(sticker.nameWithoutExtension, this.fullIconSize),
+			)
+			playPreviewAudio(sticker)
+		} else {
+			fSticker.load(sticker)
+		}
+
 		val fText = fullStickerLayout.findViewById<TextView>(R.id.stickerInfo)
 		val stickerName = trimString(sticker.name)
-		val packName = trimString(sticker.parent?.split('/')?.last())
-		fText.text = getString(R.string.sticker_pack_info, stickerName, packName)
+		val folderRel = sticker.parentFile?.let {
+			try {
+				MediaStorageManager.getRelativePath(this.internalDir, it)
+			} catch (_: Exception) {
+				it.name
+			}
+		} ?: ""
+		fText.text = getString(R.string.sticker_pack_info, stickerName, trimString(folderRel))
 
-		// Tap to exit popup
-		fullStickerLayout.setOnClickListener { this.keyboardRoot.removeView(it) }
-		fSticker.setOnClickListener { this.keyboardRoot.removeView(fullStickerLayout) }
+		val dismiss = View.OnClickListener {
+			stopPreviewAudio()
+			this.keyboardRoot.removeView(fullStickerLayout)
+		}
+		fullStickerLayout.setOnClickListener(dismiss)
+		fSticker.setOnClickListener(dismiss)
 		this.keyboardRoot.addView(fullStickerLayout)
 	}
 
 	internal fun switchToPreviousPack() {
-		// Get a list of sorted pack names
-		val sortedPackNames = loadedPacks.keys.sorted()
-		// Find the index of the current active pack
+		val sortedPackNames = getSortedPackNames()
+		if (sortedPackNames.isEmpty()) return
 		val currentIndex = sortedPackNames.indexOf(activePack)
-		// Calculate the index of the previous pack, considering wrap-around
 		val previousIndex = if (currentIndex > 0) currentIndex - 1 else sortedPackNames.size - 1
-		val previousPack = sortedPackNames[previousIndex]
-		switchPackLayout(previousPack)
+		switchPackLayout(sortedPackNames[previousIndex])
 	}
 
 	internal fun switchToNextPack() {
-		val sortedPackNames = loadedPacks.keys.sorted()
+		val sortedPackNames = getSortedPackNames()
+		if (sortedPackNames.isEmpty()) return
 		val currentIndex = sortedPackNames.indexOf(activePack)
 		val nextIndex = (currentIndex + 1) % sortedPackNames.size
-		val nextPack = sortedPackNames[nextIndex]
-		switchPackLayout(nextPack)
+		switchPackLayout(sortedPackNames[nextIndex])
 	}
 
 	private inner class GestureListener : GestureDetector.SimpleOnGestureListener() {
-		override fun onDown(e: MotionEvent): Boolean {
-			return false
-		}
+		override fun onDown(e: MotionEvent): Boolean = false
 
 		override fun onScroll(
 			e1: MotionEvent?,
@@ -582,28 +582,17 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				abs(if (vertical) velocityX else velocityY) > SWIPE_VELOCITY_THRESHOLD
 			) {
 				if (diffX > 0) {
-					// Swipe right
 					switchToPreviousPack()
 				} else {
-					// Swipe left
 					switchToNextPack()
 				}
 				return true
 			}
-
 			return false
 		}
 	}
 }
 
-/**
- * trimString
- *
- * for strings longer than 32 chars, trim to 32 chars and add ellipsis ...
- *
- *  @param str: String
- *  @return String
- */
 fun trimString(str: String?): String {
 	if (str == null) {
 		return "null"
