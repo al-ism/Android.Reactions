@@ -60,6 +60,18 @@ object MediaStorageManager {
 		}
 	}
 
+	fun sniffMimeType(file: File): String? {
+		return try {
+			file.inputStream().use { input ->
+				val header = ByteArray(32)
+				val read = input.read(header)
+				if (read > 0) detectMimeFromHeader(header, read) else null
+			}
+		} catch (_: Exception) {
+			null
+		}
+	}
+
 	private fun detectMimeFromHeader(h: ByteArray, len: Int): String? {
 		fun ascii(start: Int, count: Int): String {
 			if (start + count > len) return ""
@@ -586,15 +598,14 @@ object MediaStorageManager {
 			if (!fromMagicBytes || expectedExt == null || resolvedMime == null) {
 				return name
 			}
-			// Keep compatible container extensions (e.g., .mkv vs video/webm, .m4a vs audio/mp4)
 			val existingFamily = existingMime.substringBefore('/')
 			val resolvedFamily = resolvedMime.substringBefore('/')
+			// Require exact MIME match for images so animated GIF/WebP never keep a .jpg or .png extension
 			val isCompatible = existingMime == resolvedMime ||
-				(existingFamily == resolvedFamily && resolvedMime != "image/gif" && existingMime != "image/gif")
+				(existingFamily != "image" && existingFamily == resolvedFamily)
 			if (isCompatible) {
 				return name
 			}
-			// Replace mismatched extension (e.g. .jpg given for actual GIF or MP4 bytes)
 			val base = name.substringBeforeLast('.')
 			return "$base.$expectedExt"
 		}
