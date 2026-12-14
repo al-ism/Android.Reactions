@@ -84,13 +84,9 @@ class StickerSender(
 	fun sendSticker(file: File) {
 		val stickerType = Utils.getMimeType(file) ?: "__unknown__"
 
-		// Audio and video should not be converted to static PNGs; send directly if supported, else share sheet.
+		// Try direct chat insertion first; if the host app rejects audio/video, forward directly to the host app.
 		if (stickerType.startsWith("audio/") || stickerType.startsWith("video/")) {
-			val directSupported = stickerType in supportedMimes ||
-				(stickerType.startsWith("audio/") && "audio/*" in supportedMimes) ||
-				(stickerType.startsWith("video/") && "video/*" in supportedMimes)
-
-			if (!directSupported || !doCommitContent(stickerType, file)) {
+			if (!doCommitContent(stickerType, file)) {
 				openShareSheet(stickerType, file)
 			}
 			return
@@ -149,7 +145,7 @@ class StickerSender(
 	}
 
 	private fun openShareSheet(mimeType: String, file: File) {
-		XLog.i("Opening share sheet for ${file.name} ($mimeType) targeting $packageName")
+		XLog.i("Forwarding ${file.name} ($mimeType) directly to $packageName")
 		val uri = FileProvider.getUriForFile(
 			context,
 			fileProviderAuthority,
@@ -160,22 +156,25 @@ class StickerSender(
 			putExtra(Intent.EXTRA_STREAM, uri)
 			type = mimeType
 			addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-			if (!packageName.isNullOrBlank()) {
-				setPackage(packageName)
+			addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+		}
+
+		// Jump straight into the active messaging app without showing the Android system chooser first
+		if (!packageName.isNullOrBlank()) {
+			try {
+				val directIntent = Intent(shareIntent).apply {
+					setPackage(packageName)
+				}
+				context.startActivity(directIntent)
+				return
+			} catch (_: ActivityNotFoundException) {
+				XLog.i("$packageName did not accept direct ACTION_SEND for $mimeType; falling back to chooser")
 			}
 		}
 
-		try {
-			val chooserIntent = Intent.createChooser(shareIntent, "Share Reaction").apply {
-				addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-			}
-			context.startActivity(chooserIntent)
-		} catch (_: ActivityNotFoundException) {
-			shareIntent.setPackage(null)
-			val fallbackChooser = Intent.createChooser(shareIntent, "Share Reaction").apply {
-				addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-			}
-			context.startActivity(fallbackChooser)
+		val chooserIntent = Intent.createChooser(shareIntent, "Share Reaction").apply {
+			addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 		}
+		context.startActivity(chooserIntent)
 	}
 }
