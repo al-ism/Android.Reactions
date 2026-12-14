@@ -40,9 +40,11 @@ import coil.decode.VideoFrameDecoder
 import coil.load
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.Utils
+import com.fredhappyface.ewesticker.utilities.WebpConverter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.min
 
 class ShareImportActivity : AppCompatActivity() {
@@ -52,8 +54,15 @@ class ShareImportActivity : AppCompatActivity() {
 	private var previewPlayer: MediaPlayer? = null
 	private var previewSurface: Surface? = null
 
+	private var hasWebpInBatch: Boolean = false
+	private var primaryWebpInfo: WebpConverter.WebpInfo =
+		WebpConverter.WebpInfo(false, false, 0, 0, 0)
+	private var webpFormatOptions: List<WebpConverter.TargetFormat> = emptyList()
+	private var selectedWebpFormat: WebpConverter.TargetFormat = WebpConverter.TargetFormat.KEEP_WEBP
+
 	private lateinit var categorySpinner: Spinner
 	private lateinit var folderSpinner: Spinner
+	private var formatSpinner: Spinner? = null
 	private lateinit var fileNameInput: EditText
 	private lateinit var saveButton: Button
 
@@ -86,7 +95,18 @@ class ShareImportActivity : AppCompatActivity() {
 		val sniffedMime = MediaStorageManager.sniffMimeType(this, firstUri)
 		val firstMime = sniffedMime ?: contentResolver.getType(firstUri) ?: intent.type
 		val firstName = MediaStorageManager.queryDisplayName(this, firstUri)
-		selectedCategory = Utils.defaultCategoryForMime(firstMime, firstName)
+
+		val webpUris = sharedUris.filter { isWebpUri(it) }
+		hasWebpInBatch = webpUris.isNotEmpty()
+		if (hasWebpInBatch) {
+			primaryWebpInfo = WebpConverter.inspect(this, webpUris.first())
+		}
+
+		selectedCategory = if (hasWebpInBatch && primaryWebpInfo.isWebp) {
+			if (primaryWebpInfo.isAnimated) "gifs" else "stickers"
+		} else {
+			Utils.defaultCategoryForMime(firstMime, firstName)
+		}
 
 		buildUi(firstUri, firstMime, firstName)
 	}
@@ -103,6 +123,15 @@ class ShareImportActivity : AppCompatActivity() {
 
 	private fun dp(value: Int): Int {
 		return (value * resources.displayMetrics.density).toInt()
+	}
+
+	private fun isWebpUri(uri: Uri): Boolean {
+		val sniffed = MediaStorageManager.sniffMimeType(this, uri)?.lowercase()
+		if (sniffed != null) return sniffed == "image/webp"
+		val resolverMime = contentResolver.getType(uri)?.lowercase()
+		if (resolverMime == "image/webp") return true
+		val name = MediaStorageManager.queryDisplayName(this, uri)?.lowercase()
+		return name?.endsWith(".webp") == true
 	}
 
 	private fun extractSharedUris(incoming: Intent?): List<Uri> {
@@ -122,7 +151,6 @@ class ShareImportActivity : AppCompatActivity() {
 			}
 		}
 
-		// Fallback to ClipData for apps that omit or restrict EXTRA_STREAM
 		val clip = incoming.clipData
 		if (clip != null) {
 			for (i in 0 until clip.itemCount) {
@@ -221,12 +249,19 @@ class ShareImportActivity : AppCompatActivity() {
 
 		val resolvedMime = firstMime?.lowercase() ?: Utils.getMimeTypeFromName(firstName) ?: ""
 
-		val subtitle = TextView(this).apply {
-			text = if (sharedUris.size == 1) {
+		val detectedSummary = when {
+			hasWebpInBatch && primaryWebpInfo.isAnimated ->
+				"Detected: Animated WebP (${primaryWebpInfo.frameCount} frames)"
+			hasWebpInBatch && primaryWebpInfo.isWebp ->
+				"Detected: Static WebP"
+			sharedUris.size == 1 ->
 				"Detected format: ${resolvedMime.ifBlank { "unknown" }}"
-			} else {
+			else ->
 				"Importing ${sharedUris.size} items (${resolvedMime.ifBlank { "media" }})"
-			}
+		}
+
+		val subtitle = TextView(this).apply {
+			text = detectedSummary
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
 			setPadding(0, dp(4), 0, dp(14))
 		}
@@ -236,18 +271,12 @@ class ShareImportActivity : AppCompatActivity() {
 			uri.authority?.contains("whatsapp", ignoreCase = true) == true
 		}
 
-		val isWebpImport = sharedUris.any { uri ->
-			val mime = (MediaStorageManager.sniffMimeType(this, uri) ?: contentResolver.getType(uri) ?: intent.type)?.lowercase()
-			val name = MediaStorageManager.queryDisplayName(this, uri)?.lowercase()
-			mime == "image/webp" || name?.endsWith(".webp") == true
-		}
-
-		if (isWebpImport) {
+		if (hasWebpInBatch) {
 			addBanner(root, getString(R.string.whatsapp_sticker_notice))
 		} else if (fromWhatsApp && (resolvedMime == "image/jpeg" || resolvedMime == "image/png")) {
 			addBanner(
 				root,
-				"WhatsApp shared a static image ($resolvedMime). If this was a GIF, WhatsApp stores the animated clip in Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Animated Gifs/ — share or copy it from your file manager instead.",
+				"WhatsApp shared a static image ($resolvedMime). If this was a GIF, copy or share the animated clip from Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Animated Gifs/ instead.",
 			)
 		} else if (fromWhatsApp && resolvedMime.startsWith("video/")) {
 			addBanner(
@@ -351,6 +380,37 @@ class ShareImportActivity : AppCompatActivity() {
 		categorySpinner.setSelection(defaultCatIndex)
 		root.addView(categorySpinner)
 
+		// WebP conversion format selector (shown ONLY when WebP files are being shared)
+		if (hasWebpInBatch) {
+			val fmtLabel = TextView(this).apply {
+				text = "Convert WebP As"
+				setTypeface(null, Typeface.BOLD)
+				setPadding(0, dp(14), 0, dp(4))
+			}
+			root.addView(fmtLabel)
+
+			val fmtSpinner = Spinner(this)
+			formatSpinner = fmtSpinner
+			root.addView(fmtSpinner)
+
+			val fmtHint = TextView(this).apply {
+				text = "Only .webp files are converted. MP4 is available when Category is set to video."
+				setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+				setPadding(0, dp(4), 0, 0)
+			}
+			root.addView(fmtHint)
+
+			fmtSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+				override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+					if (position in webpFormatOptions.indices) {
+						selectedWebpFormat = webpFormatOptions[position]
+					}
+				}
+
+				override fun onNothingSelected(parent: AdapterView<*>?) {}
+			}
+		}
+
 		val folderLabel = TextView(this).apply {
 			text = "Target Folder"
 			setTypeface(null, Typeface.BOLD)
@@ -403,6 +463,9 @@ class ShareImportActivity : AppCompatActivity() {
 			override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
 				selectedCategory = Utils.CATEGORIES[position]
 				reloadFolderSpinner(preferredFolder = null)
+				if (hasWebpInBatch) {
+					reloadWebpFormatSpinner()
+				}
 			}
 
 			override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -415,7 +478,48 @@ class ShareImportActivity : AppCompatActivity() {
 		}
 
 		reloadFolderSpinner(preferredFolder = selectedCategory)
+		if (hasWebpInBatch) {
+			reloadWebpFormatSpinner()
+		}
 		setContentView(scroll)
+	}
+
+	private fun reloadWebpFormatSpinner() {
+		val spinner = formatSpinner ?: return
+		val inVideoCategory = selectedCategory.equals("video", ignoreCase = true)
+
+		val options = mutableListOf<WebpConverter.TargetFormat>()
+		if (inVideoCategory) {
+			options.add(WebpConverter.TargetFormat.MP4)
+		}
+		if (primaryWebpInfo.isAnimated) {
+			options.add(WebpConverter.TargetFormat.GIF)
+			options.add(WebpConverter.TargetFormat.PNG)
+		} else {
+			options.add(WebpConverter.TargetFormat.PNG)
+			options.add(WebpConverter.TargetFormat.GIF)
+		}
+		options.add(WebpConverter.TargetFormat.KEEP_WEBP)
+
+		webpFormatOptions = options
+		val defaultTarget = when {
+			inVideoCategory -> WebpConverter.TargetFormat.MP4
+			selectedCategory.equals("gifs", ignoreCase = true) -> WebpConverter.TargetFormat.GIF
+			selectedCategory.equals("stickers", ignoreCase = true) && !primaryWebpInfo.isAnimated ->
+				WebpConverter.TargetFormat.PNG
+			primaryWebpInfo.isAnimated -> WebpConverter.TargetFormat.GIF
+			else -> WebpConverter.TargetFormat.PNG
+		}
+		selectedWebpFormat = defaultTarget
+
+		val labels = options.map { it.label }
+		spinner.adapter = ArrayAdapter(
+			this,
+			android.R.layout.simple_spinner_dropdown_item,
+			labels,
+		)
+		val idx = options.indexOf(defaultTarget).coerceAtLeast(0)
+		spinner.setSelection(idx)
 	}
 
 	private fun reloadFolderSpinner(preferredFolder: String?) {
@@ -460,31 +564,89 @@ class ShareImportActivity : AppCompatActivity() {
 			.show()
 	}
 
+	private fun buildConvertedFileName(rawName: String?, newExt: String): String {
+		val cleaned = MediaStorageManager.sanitizeSegment(rawName ?: "")
+			.ifEmpty { "reaction_${System.currentTimeMillis()}" }
+		val base = if (cleaned.contains('.')) cleaned.substringBeforeLast('.') else cleaned
+		return "${base.ifEmpty { "reaction_${System.currentTimeMillis()}" }}.$newExt"
+	}
+
 	private fun performImport() {
 		val targetFolder = folderSpinner.selectedItem as? String ?: selectedCategory
+		val isVideoFolder = targetFolder.equals("video", ignoreCase = true) ||
+			targetFolder.startsWith("video/", ignoreCase = true)
 		val customName = if (sharedUris.size == 1) {
 			fileNameInput.text.toString().trim().ifEmpty { null }
 		} else {
 			null
 		}
 
+		val chosenFormat = selectedWebpFormat
+		val willConvert = hasWebpInBatch && chosenFormat != WebpConverter.TargetFormat.KEEP_WEBP
+
 		stopPreviewMedia()
 		saveButton.isEnabled = false
-		saveButton.text = "Saving..."
+		saveButton.text = if (willConvert) "Converting…" else "Saving…"
 
 		lifecycleScope.launch(Dispatchers.IO) {
 			var savedCount = 0
+			var lastError: String? = null
+
 			for ((index, uri) in sharedUris.withIndex()) {
 				val preferredName = if (index == 0) customName else null
-				val result = MediaStorageManager.importUriToFolder(
-					context = applicationContext,
-					sourceUri = uri,
-					targetFolderRelativePath = targetFolder,
-					preferredFileName = preferredName,
-					fallbackMime = intent.type,
-				)
-				if (result.isSuccess) {
-					savedCount++
+				val isWebp = isWebpUri(uri)
+
+				if (isWebp && chosenFormat != WebpConverter.TargetFormat.KEEP_WEBP) {
+					val uriInfo = WebpConverter.inspect(applicationContext, uri)
+					// Strictly enforce MP4 only inside video/ folders
+					val effectiveFormat = if (chosenFormat == WebpConverter.TargetFormat.MP4 && !isVideoFolder) {
+						if (uriInfo.isAnimated) WebpConverter.TargetFormat.GIF else WebpConverter.TargetFormat.PNG
+					} else {
+						chosenFormat
+					}
+
+					val tempOut = File(
+						cacheDir,
+						"webp_conv_${System.currentTimeMillis()}_$index.${effectiveFormat.extension}",
+					)
+					val convResult = WebpConverter.convert(
+						context = applicationContext,
+						sourceUri = uri,
+						outputFile = tempOut,
+						targetFormat = effectiveFormat,
+					)
+					convResult.onSuccess { converted ->
+						val origName = preferredName ?: MediaStorageManager.queryDisplayName(applicationContext, uri)
+						val outName = buildConvertedFileName(origName, effectiveFormat.extension)
+						val importResult = MediaStorageManager.importLocalFileToFolder(
+							context = applicationContext,
+							sourceFile = converted,
+							targetFolderRelativePath = targetFolder,
+							preferredFileName = outName,
+						)
+						converted.delete()
+						if (importResult.isSuccess) {
+							savedCount++
+						} else {
+							lastError = importResult.exceptionOrNull()?.message
+						}
+					}.onFailure { err ->
+						tempOut.delete()
+						lastError = err.message
+					}
+				} else {
+					val result = MediaStorageManager.importUriToFolder(
+						context = applicationContext,
+						sourceUri = uri,
+						targetFolderRelativePath = targetFolder,
+						preferredFileName = preferredName,
+						fallbackMime = intent.type,
+					)
+					if (result.isSuccess) {
+						savedCount++
+					} else {
+						lastError = result.exceptionOrNull()?.message
+					}
 				}
 			}
 
@@ -501,7 +663,7 @@ class ShareImportActivity : AppCompatActivity() {
 					saveButton.text = "Save"
 					Toast.makeText(
 						this@ShareImportActivity,
-						"Could not save shared media",
+						lastError ?: "Could not save shared media",
 						Toast.LENGTH_LONG,
 					).show()
 				}
