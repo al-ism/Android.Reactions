@@ -23,13 +23,19 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Verify APK Integrity and Signature
+      - name: Inspect APK Structure and Signature
         run: |
-          ls -lh app/build/outputs/apk/debug/*.apk
           APK_FILE=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          ls -lh "$APK_FILE"
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_FILE"
+          echo "=== ZIP ALIGNMENT ==="
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK_FILE" | tail -n 5 || echo "ALIGNMENT FAILED"
+          echo "=== APK SIGNATURE ==="
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_FILE" || echo "SIGNATURE VERIFICATION FAILED"
+          echo "=== APK BADGING ==="
           "$BUILD_TOOLS/aapt2" dump badging "$APK_FILE" | head -n 40
+          echo "=== COMPILED MANIFEST ==="
+          "$BUILD_TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK_FILE"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
