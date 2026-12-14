@@ -8,7 +8,9 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.CompoundButton
 import android.widget.SeekBar
 import android.widget.SeekBar.OnSeekBarChangeListener
@@ -18,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.elvishew.xlog.XLog
+import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.StickerImporter
 import com.fredhappyface.ewesticker.utilities.Toaster
 import com.fredhappyface.ewesticker.utilities.startLogger
@@ -31,23 +34,15 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import android.view.inputmethod.InputMethodManager
 
-/** MainActivity class inherits from the AppCompatActivity class - provides the settings view */
 class MainActivity : AppCompatActivity() {
-	// onCreate
 	private lateinit var sharedPreferences: SharedPreferences
 	private lateinit var backupSharedPreferences: SharedPreferences
 	private lateinit var contextView: View
 	private lateinit var toaster: Toaster
+	private var isUpdatingUi = false
 
-	/**
-	 * Sets up content view, shared prefs, etc.
-	 *
-	 * @param savedInstanceState saved state
-	 */
 	override fun onCreate(savedInstanceState: Bundle?) {
-		// Inflate view
 		super.onCreate(savedInstanceState)
 		setContentView(R.layout.activity_main)
 
@@ -63,17 +58,33 @@ class MainActivity : AppCompatActivity() {
 		val linksText = findViewById<TextView>(R.id.links_text)
 		markwon.setMarkdown(linksText, getString(R.string.links_text))
 
-		// Set late-init attrs
 		this.sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this)
 		this.backupSharedPreferences =
 			this.getSharedPreferences("backup_prefs", Context.MODE_PRIVATE)
 
-		XLog.i("Loading private shared preferences: ${this.sharedPreferences.all}")
-		XLog.i("Loading backup shared preferences: ${this.backupSharedPreferences.all}")
 		this.contextView = findViewById(R.id.activityMainRoot)
 		this.toaster = Toaster(baseContext)
 		refreshStickerDirPath()
-		// Update UI with config
+
+		bindPreferenceControls()
+
+		val versionText: TextView = findViewById(R.id.versionText)
+		var version = getString(R.string.version_text)
+		try {
+			val packageInfo = packageManager.getPackageInfo(packageName, 0)
+			version = packageInfo.versionName ?: version
+		} catch (_: PackageManager.NameNotFoundException) {
+		}
+		versionText.text = version
+		XLog.i("Version: $version")
+	}
+
+	override fun onResume() {
+		super.onResume()
+		refreshStickerDirPath()
+	}
+
+	private fun bindPreferenceControls() {
 		seekBar(findViewById(R.id.iconsPerXSb), findViewById(R.id.iconsPerXLbl), "iconsPerX", 3)
 		seekBar(findViewById(R.id.iconSizeSb), findViewById(R.id.iconSizeLbl), "iconSize", 80, 20)
 		toggle(findViewById(R.id.showBackButton), "showBackButton", true) {}
@@ -86,30 +97,53 @@ class MainActivity : AppCompatActivity() {
 		toggle(findViewById(R.id.scroll), "scroll", false) {}
 		toggle(findViewById(R.id.insensitive_sort), "insensitiveSort", false) {}
 		toggle(findViewById(R.id.pngFallback), "isPngFallback", true) {}
-
-		val versionText: TextView = findViewById(R.id.versionText)
-		var version = getString(R.string.version_text)
-		try {
-			val packageInfo = packageManager.getPackageInfo(packageName, 0)
-			version = packageInfo.versionName ?: version
-		} catch (_: PackageManager.NameNotFoundException) {
-		}
-
-		versionText.text = version
-		XLog.i("Version: $version")
-
 	}
 
-	/**
-	 * Handles ACTION_OPEN_DOCUMENT_TREE result and adds stickerDirPath, lastUpdateDate to
-	 * this.sharedPreferences and resets recentCache, compatCache
-	 */
+	private fun syncControlsFromPreferences() {
+		isUpdatingUi = true
+		try {
+			findViewById<CheckBox>(R.id.showBackButton).isChecked =
+				backupSharedPreferences.getBoolean("showBackButton", true)
+			findViewById<CheckBox>(R.id.showSearchButton).isChecked =
+				backupSharedPreferences.getBoolean("showSearchButton", true)
+			findViewById<CheckBox>(R.id.vibrate).isChecked =
+				backupSharedPreferences.getBoolean("vibrate", true)
+			val isVertical = backupSharedPreferences.getBoolean("vertical", false)
+			findViewById<CheckBox>(R.id.vertical).isChecked = isVertical
+			findViewById<SeekBar>(R.id.iconSizeSb).isEnabled = !isVertical
+			findViewById<CheckBox>(R.id.restoreOnClose).isChecked =
+				backupSharedPreferences.getBoolean("restoreOnClose", false)
+			findViewById<CheckBox>(R.id.scroll).isChecked =
+				backupSharedPreferences.getBoolean("scroll", false)
+			findViewById<CheckBox>(R.id.insensitive_sort).isChecked =
+				backupSharedPreferences.getBoolean("insensitiveSort", false)
+			findViewById<CheckBox>(R.id.pngFallback).isChecked =
+				backupSharedPreferences.getBoolean("isPngFallback", true)
+
+			val iconsPerX = backupSharedPreferences.getInt("iconsPerX", 3)
+			findViewById<SeekBar>(R.id.iconsPerXSb).progress = iconsPerX
+			findViewById<TextView>(R.id.iconsPerXLbl).text = iconsPerX.toString()
+
+			val iconSize = backupSharedPreferences.getInt("iconSize", 80)
+			findViewById<SeekBar>(R.id.iconSizeSb).progress = iconSize / 20
+			findViewById<TextView>(R.id.iconSizeLbl).text = iconSize.toString()
+		} finally {
+			isUpdatingUi = false
+		}
+	}
+
+	private fun backupSettingsToFolder() {
+		lifecycleScope.launch(Dispatchers.IO) {
+			MediaStorageManager.saveSettingsBackup(applicationContext)
+		}
+	}
+
 	private val chooseDirResultLauncher =
 		registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
 			if (result.resultCode == Activity.RESULT_OK) {
 				val editor = sharedPreferences.edit()
 				val uri = result.data?.data
-				val stickerDirPath = result.data?.data.toString()
+				val stickerDirPath = uri.toString()
 				val contentResolver = applicationContext.contentResolver
 
 				val takeFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -124,7 +158,21 @@ class MainActivity : AppCompatActivity() {
 				editor.putString("compatCache", "")
 				editor.apply()
 				refreshStickerDirPath()
-				importStickers(stickerDirPath)
+
+				lifecycleScope.launch(Dispatchers.IO) {
+					val restored = MediaStorageManager.restoreSettingsBackup(applicationContext, uri)
+					if (restored) {
+						withContext(Dispatchers.Main) {
+							syncControlsFromPreferences()
+							toaster.toast(getString(R.string.settings_restored))
+						}
+					} else {
+						MediaStorageManager.saveSettingsBackup(applicationContext, uri)
+					}
+					withContext(Dispatchers.Main) {
+						importStickers(stickerDirPath)
+					}
+				}
 			}
 		}
 
@@ -147,11 +195,6 @@ class MainActivity : AppCompatActivity() {
 			}
 		}
 
-	/**
-	 * Called on button press to launch settings
-	 *
-	 * @param ignoredView: View
-	 */
 	fun enableKeyboard(ignoredView: View) {
 		val intent = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
 		startActivity(intent)
@@ -162,39 +205,37 @@ class MainActivity : AppCompatActivity() {
 		imm.showInputMethodPicker()
 	}
 
-	/**
-	 * Called on button press to choose a new directory
-	 *
-	 * @param ignoredView: View
-	 */
+	fun restoreSettings(ignoredView: View) {
+		lifecycleScope.launch(Dispatchers.IO) {
+			val restored = MediaStorageManager.restoreSettingsBackup(applicationContext)
+			withContext(Dispatchers.Main) {
+				if (restored) {
+					syncControlsFromPreferences()
+					toaster.toast(getString(R.string.settings_restored))
+				} else {
+					toaster.toast(getString(R.string.settings_backup_missing))
+				}
+			}
+		}
+	}
+
 	fun chooseDir(ignoredView: View) {
 		val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
 		intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+		intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 		intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
 		chooseDirResultLauncher.launch(intent)
 	}
 
-	/**
-	 * Called on button press to save logs
-	 *
-	 * @param ignoredView: View
-	 */
 	fun saveLogs(ignoredView: View) {
 		val saveIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
 			addCategory(Intent.CATEGORY_OPENABLE)
 			type = "text/plain"
-			putExtra(Intent.EXTRA_TITLE, "ewesticker.log")
+			putExtra(Intent.EXTRA_TITLE, "reaktions.log")
 		}
 		saveFileLauncher.launch(saveIntent)
 	}
 
-	/**
-	 * reloadStickers
-	 *
-	 * Call this function when a user taps the reload stickers button. If we have a set stickerDirPath, call importStickers()
-	 *
-	 * @param ignoredView: View
-	 */
 	fun reloadStickers(ignoredView: View) {
 		val stickerDirPath = this.sharedPreferences.getString(
 			"stickerDirPath",
@@ -203,13 +244,10 @@ class MainActivity : AppCompatActivity() {
 		if (stickerDirPath != null) {
 			importStickers(stickerDirPath)
 		} else {
-			this.toaster.toast(
-				getString(R.string.imported_034),
-			)
+			this.toaster.toast(getString(R.string.imported_034))
 		}
 	}
 
-	/** Import files from storage to internal directory */
 	private fun importStickers(stickerDirPath: String) {
 		toaster.toast(getString(R.string.imported_010))
 		val button = findViewById<Button>(R.id.updateStickerPackInfoBtn)
@@ -221,6 +259,7 @@ class MainActivity : AppCompatActivity() {
 		lifecycleScope.launch(Dispatchers.IO) {
 			val totalStickers =
 				StickerImporter(baseContext, toaster, progressBar).importStickers(stickerDirPath)
+			MediaStorageManager.bumpLibraryVersion(applicationContext)
 
 			withContext(Dispatchers.Main) {
 				if (toaster.messages.size > 0) {
@@ -231,6 +270,7 @@ class MainActivity : AppCompatActivity() {
 
 				val editor = sharedPreferences.edit()
 				editor.putInt("numStickersImported", totalStickers)
+				editor.putString("lastUpdateDate", Calendar.getInstance().time.toString())
 				editor.apply()
 				refreshStickerDirPath()
 				button.isEnabled = true
@@ -239,43 +279,29 @@ class MainActivity : AppCompatActivity() {
 		}
 	}
 
-	/**
-	 * Add toggle logic for each toggle/ checkbox in the layout
-	 *
-	 * @param compoundButton CompoundButton
-	 * @param sharedPrefKey String - Id/Key of the SharedPreferences to update
-	 * @param sharedPrefDefault Boolean - default value (default=false)
-	 * @param callback (Boolean) -> Unit - Add custom behaviour with a callback - for instance to
-	 * disable some options
-	 */
 	private fun toggle(
 		compoundButton: CompoundButton,
 		sharedPrefKey: String,
 		sharedPrefDefault: Boolean = false,
 		callback: (Boolean) -> Unit,
 	) {
+		isUpdatingUi = true
 		compoundButton.isChecked =
 			this.backupSharedPreferences.getBoolean(sharedPrefKey, sharedPrefDefault)
 		callback(compoundButton.isChecked)
+		isUpdatingUi = false
+
 		compoundButton.setOnCheckedChangeListener { _: CompoundButton?, isChecked: Boolean ->
+			if (isUpdatingUi) return@setOnCheckedChangeListener
 			showChangedPrefText()
-			callback(compoundButton.isChecked)
+			callback(isChecked)
 			val editor = this.backupSharedPreferences.edit()
 			editor.putBoolean(sharedPrefKey, isChecked)
 			editor.apply()
+			backupSettingsToFolder()
 		}
 	}
 
-	/**
-	 * Add seekbar logic for each seekbar in the layout
-	 *
-	 * @param seekBar SeekBar
-	 * @param seekBarLabel TextView - the label with a value updated when the progress is changed
-	 * @param sharedPrefKey String - Id/Key of the SharedPreferences to update
-	 * @param sharedPrefDefault Int - default value
-	 * @param multiplier Int - multiplier (used to update SharedPreferences and set the
-	 * seekBarLabel)
-	 */
 	private fun seekBar(
 		seekBar: SeekBar,
 		seekBarLabel: TextView,
@@ -283,13 +309,12 @@ class MainActivity : AppCompatActivity() {
 		sharedPrefDefault: Int,
 		multiplier: Int = 1,
 	) {
-		seekBarLabel.text =
-			this.backupSharedPreferences.getInt(sharedPrefKey, sharedPrefDefault).toString()
-		seekBar.progress =
-			this.backupSharedPreferences.getInt(sharedPrefKey, sharedPrefDefault) / multiplier
+		val savedVal = this.backupSharedPreferences.getInt(sharedPrefKey, sharedPrefDefault)
+		seekBarLabel.text = savedVal.toString()
+		seekBar.progress = savedVal / multiplier
 		seekBar.setOnSeekBarChangeListener(
 			object : OnSeekBarChangeListener {
-				var progressMultiplier = sharedPrefDefault
+				var progressMultiplier = savedVal
 				override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
 					progressMultiplier = progress * multiplier
 					seekBarLabel.text = progressMultiplier.toString()
@@ -297,33 +322,33 @@ class MainActivity : AppCompatActivity() {
 
 				override fun onStartTrackingTouch(seekBar: SeekBar) {}
 				override fun onStopTrackingTouch(seekBar: SeekBar) {
+					if (isUpdatingUi) return
 					val editor = backupSharedPreferences.edit()
 					editor.putInt(sharedPrefKey, progressMultiplier)
 					editor.apply()
+					backupSettingsToFolder()
 					showChangedPrefText()
 				}
 			},
 		)
 	}
 
-	/** Reads saved sticker dir path from preferences */
 	private fun refreshStickerDirPath() {
 		findViewById<TextView>(R.id.stickerPackInfoPath).text =
 			this.sharedPreferences.getString(
-				"stickerDirPath", resources.getString(R.string.update_sticker_pack_info_path),
+				"stickerDirPath",
+				resources.getString(R.string.update_sticker_pack_info_path),
 			)
 		findViewById<TextView>(R.id.stickerPackInfoDate).text =
 			this.sharedPreferences.getString(
-				"lastUpdateDate", resources.getString(R.string.update_sticker_pack_info_date),
+				"lastUpdateDate",
+				resources.getString(R.string.update_sticker_pack_info_date),
 			)
 		findViewById<TextView>(R.id.stickerPackInfoTotal).text =
 			this.sharedPreferences.getInt("numStickersImported", 0).toString()
 	}
 
-	/** Reusable function to warn about changing preferences */
 	private fun showChangedPrefText() {
-		this.toaster.toast(
-			getString(R.string.pref_000),
-		)
+		this.toaster.toast(getString(R.string.pref_000))
 	}
 }
