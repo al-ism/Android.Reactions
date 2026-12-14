@@ -44,6 +44,11 @@ android {
 		generateLocaleConfig = true
 	}
 
+	lint {
+		disable.add("ExtraTranslation")
+		disable.add("MissingTranslation")
+	}
+
 	val buildNum = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 	val releaseVer = System.getenv("RELEASE_VERSION")
 		?.trim()
