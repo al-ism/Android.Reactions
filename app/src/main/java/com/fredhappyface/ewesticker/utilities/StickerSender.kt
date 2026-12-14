@@ -47,6 +47,35 @@ class StickerSender(
 		}
 	}
 
+	private fun isAnimatedWebp(file: File): Boolean {
+		return try {
+			file.inputStream().use { input ->
+				val buf = ByteArray(512)
+				val len = input.read(buf)
+				if (len < 21) return false
+				val riff = String(buf, 0, 4, Charsets.US_ASCII)
+				val webp = String(buf, 8, 4, Charsets.US_ASCII)
+				if (riff != "RIFF" || webp != "WEBP") return false
+				val chunk = String(buf, 12, 4, Charsets.US_ASCII)
+				if (chunk == "VP8X" && (buf[20].toInt() and 0x02) != 0) {
+					return true
+				}
+				for (i in 12..(len - 4)) {
+					if (buf[i] == 'A'.code.toByte() &&
+						buf[i + 1] == 'N'.code.toByte() &&
+						buf[i + 2] == 'I'.code.toByte() &&
+						buf[i + 3] == 'M'.code.toByte()
+					) {
+						return true
+					}
+				}
+				false
+			}
+		} catch (_: Exception) {
+			false
+		}
+	}
+
 	private suspend fun createCompatSticker(file: File): File? {
 		val compatStickerName = file.hashCode().toString()
 		val compatSticker = File(internalDir, "__compatSticker__/$compatStickerName.png")
@@ -82,9 +111,10 @@ class StickerSender(
 	}
 
 	fun sendSticker(file: File) {
-		val stickerType = Utils.getMimeType(file) ?: "__unknown__"
+		val stickerType = MediaStorageManager.sniffMimeType(file)
+			?: Utils.getMimeType(file)
+			?: "__unknown__"
 
-		// Try direct chat insertion first; if the host app rejects audio/video, forward directly to the host app.
 		if (stickerType.startsWith("audio/") || stickerType.startsWith("video/")) {
 			if (!doCommitContent(stickerType, file)) {
 				openShareSheet(stickerType, file)
@@ -92,18 +122,39 @@ class StickerSender(
 			return
 		}
 
-		if ((stickerType in supportedMimes || ("image/*" in supportedMimes && stickerType.startsWith("image/")))
-			&& stickerType != "image/svg+xml"
-		) {
-			if (!doCommitContent(stickerType, file)) {
-				CoroutineScope(Dispatchers.Main).launch {
-					doFallbackCommitContent(stickerType, file)
+		val isAnimated = stickerType == "image/gif" ||
+			(stickerType == "image/webp" && isAnimatedWebp(file))
+
+		XLog.i("Preparing ${file.name} (mime=$stickerType, animated=$isAnimated) for $packageName")
+
+		if (stickerType == "image/webp") {
+			if ("image/webp.wasticker" in supportedMimes) {
+				if (doCommitContent("image/webp.wasticker", file)) {
+					return
 				}
 			}
-		} else {
-			CoroutineScope(Dispatchers.Main).launch {
-				doFallbackCommitContent(stickerType, file)
+			if ("image/webp" in supportedMimes || "image/*" in supportedMimes) {
+				if (doCommitContent("image/webp", file)) {
+					return
+				}
 			}
+		} else if ((stickerType in supportedMimes || ("image/*" in supportedMimes && stickerType.startsWith("image/")))
+			&& stickerType != "image/svg+xml"
+		) {
+			if (doCommitContent(stickerType, file)) {
+				return
+			}
+		}
+
+		// Never flatten animated GIF or animated WebP into a static PNG
+		if (isAnimated) {
+			XLog.i("Skipping static PNG fallback for animated ${file.name}; using share intent")
+			openShareSheet(stickerType, file)
+			return
+		}
+
+		CoroutineScope(Dispatchers.Main).launch {
+			doFallbackCommitContent(stickerType, file)
 		}
 	}
 
@@ -120,13 +171,15 @@ class StickerSender(
 		)
 
 		if (currentInputConnection != null && currentInputEditorInfo != null) {
-			return InputConnectionCompat.commitContent(
+			val ok = InputConnectionCompat.commitContent(
 				currentInputConnection,
 				currentInputEditorInfo,
 				inputContentInfoCompat,
 				InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
 				null,
 			)
+			XLog.i("commitContent result for ${file.name} ($mimeType): $ok")
+			return ok
 		}
 		return false
 	}
@@ -159,7 +212,6 @@ class StickerSender(
 			addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 		}
 
-		// Jump straight into the active messaging app without showing the Android system chooser first
 		if (!packageName.isNullOrBlank()) {
 			try {
 				val directIntent = Intent(shareIntent).apply {
