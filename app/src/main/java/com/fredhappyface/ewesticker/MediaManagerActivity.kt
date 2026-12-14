@@ -3,6 +3,7 @@ package com.fredhappyface.ewesticker
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
@@ -11,6 +12,8 @@ import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -41,12 +44,14 @@ import coil.decode.VideoFrameDecoder
 import coil.dispose
 import coil.load
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
+import com.fredhappyface.ewesticker.utilities.MediaTrimmer
 import com.fredhappyface.ewesticker.utilities.Utils
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.min
 
 private const val MANAGER_ALL_PREFIX = "__all__:"
 private const val MANAGER_OTHER_CATEGORY = "other"
@@ -63,7 +68,9 @@ class MediaManagerActivity : AppCompatActivity() {
 	private var activeCategory = "stickers"
 	private var activeFolder = "stickers"
 	private var allFolders: List<String> = emptyList()
+	private var loadedLibraryVersion = -1L
 	private var previewPlayer: MediaPlayer? = null
+	private var previewSurface: Surface? = null
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -88,8 +95,16 @@ class MediaManagerActivity : AppCompatActivity() {
 		refreshAll()
 	}
 
+	override fun onResume() {
+		super.onResume()
+		val currentVersion = MediaStorageManager.getLibraryVersion(this)
+		if (currentVersion != loadedLibraryVersion) {
+			refreshAll()
+		}
+	}
+
 	override fun onDestroy() {
-		stopPreviewAudio()
+		stopPreviewMedia()
 		super.onDestroy()
 	}
 
@@ -111,7 +126,6 @@ class MediaManagerActivity : AppCompatActivity() {
 		}
 		frameRoot.addView(mainColumn)
 
-		// Top bar
 		topBar = LinearLayout(this).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
@@ -146,7 +160,6 @@ class MediaManagerActivity : AppCompatActivity() {
 		topBar.addView(newFolderBtn)
 		mainColumn.addView(topBar)
 
-		// Category pills row
 		val categoryScroll = HorizontalScrollView(this).apply {
 			isHorizontalScrollBarEnabled = false
 			setPadding(dp(10), dp(10), dp(10), dp(4))
@@ -158,7 +171,6 @@ class MediaManagerActivity : AppCompatActivity() {
 		categoryScroll.addView(categoryRow)
 		mainColumn.addView(categoryScroll)
 
-		// Subfolder pills row
 		val subfolderScroll = HorizontalScrollView(this).apply {
 			isHorizontalScrollBarEnabled = false
 			setPadding(dp(10), dp(4), dp(10), dp(6))
@@ -170,16 +182,14 @@ class MediaManagerActivity : AppCompatActivity() {
 		subfolderScroll.addView(subfolderRow)
 		mainColumn.addView(subfolderScroll)
 
-		// Hint line
 		val hintText = TextView(this).apply {
-			text = "Tap to preview • Long-press any item to Rename, Move, or Delete"
+			text = "Tap to preview • Long-press to Rename, Move, Trim, or Delete"
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
 			setTextColor(if (isDarkTheme()) Color.parseColor("#AAB2C0") else Color.parseColor("#5F6368"))
 			setPadding(dp(12), dp(2), dp(12), dp(6))
 		}
 		mainColumn.addView(hintText)
 
-		// Grid / empty container
 		val contentFrame = FrameLayout(this).apply {
 			layoutParams = LinearLayout.LayoutParams(
 				LinearLayout.LayoutParams.MATCH_PARENT,
@@ -214,7 +224,6 @@ class MediaManagerActivity : AppCompatActivity() {
 		contentFrame.addView(emptyView)
 		mainColumn.addView(contentFrame)
 
-		// Floating 1-tap keyboard switch button (available here too)
 		val switchFab = FloatingActionButton(this).apply {
 			contentDescription = "Switch keyboard"
 			setImageResource(R.drawable.ic_keyboard)
@@ -234,7 +243,6 @@ class MediaManagerActivity : AppCompatActivity() {
 		}
 		frameRoot.addView(switchFab)
 
-		// Handle Android 15 edge-to-edge status & navigation bar insets cleanly
 		ViewCompat.setOnApplyWindowInsetsListener(frameRoot) { _, insets ->
 			val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
 			topBar.setPadding(dp(12), bars.top + dp(10), dp(12), dp(10))
@@ -336,6 +344,7 @@ class MediaManagerActivity : AppCompatActivity() {
 	}
 
 	private fun refreshAll() {
+		loadedLibraryVersion = MediaStorageManager.getLibraryVersion(this)
 		allFolders = MediaStorageManager.listRelativeFolders(this)
 
 		val categories = Utils.CATEGORIES.toMutableList()
@@ -346,7 +355,6 @@ class MediaManagerActivity : AppCompatActivity() {
 			activeCategory = categories.first()
 		}
 
-		// Render category tabs
 		categoryRow.removeAllViews()
 		for (cat in categories) {
 			val total = foldersForCategory(cat).sumOf { filesInFolder(it).size }
@@ -359,7 +367,6 @@ class MediaManagerActivity : AppCompatActivity() {
 			categoryRow.addView(pill)
 		}
 
-		// Render subfolder pills
 		val catFolders = foldersForCategory(activeCategory)
 		val validTargets = mutableListOf<String>()
 		subfolderRow.removeAllViews()
@@ -388,7 +395,6 @@ class MediaManagerActivity : AppCompatActivity() {
 
 		if (activeFolder !in validTargets) {
 			activeFolder = catFolders.firstOrNull() ?: activeCategory
-			// Re-highlight if activeFolder fell back
 			refreshSubfolderAndGrid(catFolders)
 			return
 		}
@@ -486,39 +492,85 @@ class MediaManagerActivity : AppCompatActivity() {
 	}
 
 	private fun showItemContextMenu(file: File) {
-		val options = arrayOf("Rename", "Move", "Delete", "Preview")
+		val canTrimItem = (Utils.isAudio(file) || Utils.isVideo(file)) && MediaTrimmer.canTrim(file)
+		val options = if (canTrimItem) {
+			arrayOf("Rename", "Move", "Trim", "Delete", "Preview")
+		} else {
+			arrayOf("Rename", "Move", "Delete", "Preview")
+		}
 		AlertDialog.Builder(this)
 			.setTitle(file.name)
 			.setItems(options) { _, which ->
-				when (which) {
-					0 -> showRenameDialog(file)
-					1 -> showMoveDialog(file, preselectFolder = null)
-					2 -> showDeleteDialog(file)
-					3 -> showPreviewDialog(file)
+				when (options[which]) {
+					"Rename" -> showRenameDialog(file)
+					"Move" -> showMoveDialog(file, preselectFolder = null)
+					"Trim" -> startActivity(MediaTrimActivity.createIntent(this, file))
+					"Delete" -> showDeleteDialog(file)
+					"Preview" -> showPreviewDialog(file)
 				}
 			}
 			.show()
 	}
 
 	private fun showPreviewDialog(file: File) {
+		stopPreviewMedia()
+		var dialogDismissed = false
+
 		val container = LinearLayout(this).apply {
 			orientation = LinearLayout.VERTICAL
 			gravity = Gravity.CENTER_HORIZONTAL
 			setPadding(dp(20), dp(16), dp(20), dp(8))
 		}
 
-		val previewImg = ImageView(this).apply {
-			layoutParams = LinearLayout.LayoutParams(dp(220), dp(220))
-			scaleType = ImageView.ScaleType.FIT_CENTER
-		}
-		if (Utils.isAudio(file)) {
-			previewImg.setImageBitmap(Utils.createAudioTileBitmap(file.nameWithoutExtension, dp(220)))
-			playPreviewAudio(file)
-			previewImg.setOnClickListener { playPreviewAudio(file) }
+		val boxSize = dp(240)
+		if (Utils.isVideo(file)) {
+			val videoFrame = FrameLayout(this).apply {
+				layoutParams = LinearLayout.LayoutParams(boxSize, boxSize)
+				background = GradientDrawable().apply {
+					cornerRadius = dp(10).toFloat()
+					setColor(Color.parseColor("#161A22"))
+				}
+			}
+			val textureView = TextureView(this).apply {
+				layoutParams = FrameLayout.LayoutParams(boxSize, boxSize, Gravity.CENTER)
+				surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+					override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+						playPreviewVideo(file, surface, this@apply, boxSize) { dialogDismissed }
+					}
+
+					override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
+
+					override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+						stopPreviewMedia()
+						return true
+					}
+
+					override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+				}
+				setOnClickListener {
+					try {
+						val mp = previewPlayer ?: return@setOnClickListener
+						if (mp.isPlaying) mp.pause() else mp.start()
+					} catch (_: Exception) {
+					}
+				}
+			}
+			videoFrame.addView(textureView)
+			container.addView(videoFrame)
 		} else {
-			previewImg.load(file)
+			val previewImg = ImageView(this).apply {
+				layoutParams = LinearLayout.LayoutParams(dp(220), dp(220))
+				scaleType = ImageView.ScaleType.FIT_CENTER
+			}
+			if (Utils.isAudio(file)) {
+				previewImg.setImageBitmap(Utils.createAudioTileBitmap(file.nameWithoutExtension, dp(220)))
+				playPreviewAudio(file)
+				previewImg.setOnClickListener { playPreviewAudio(file) }
+			} else {
+				previewImg.load(file)
+			}
+			container.addView(previewImg)
 		}
-		container.addView(previewImg)
 
 		val relFolder = file.parentFile?.let {
 			try {
@@ -528,26 +580,41 @@ class MediaManagerActivity : AppCompatActivity() {
 			}
 		} ?: ""
 		val info = TextView(this).apply {
-			text = if (Utils.isAudio(file)) {
-				"Folder: $relFolder\n(Tap icon to replay audio)"
-			} else {
-				"Folder: $relFolder"
+			text = when {
+				Utils.isAudio(file) -> "Folder: $relFolder\n(Tap icon to replay audio)"
+				Utils.isVideo(file) -> "Folder: $relFolder\n(Tap video to pause or resume)"
+				else -> "Folder: $relFolder"
 			}
 			gravity = Gravity.CENTER
 			setPadding(0, dp(10), 0, 0)
 		}
 		container.addView(info)
 
-		AlertDialog.Builder(this)
+		val builder = AlertDialog.Builder(this)
 			.setTitle(file.name)
 			.setView(container)
-			.setPositiveButton("Close") { _, _ -> stopPreviewAudio() }
+			.setPositiveButton("Close") { _, _ ->
+				dialogDismissed = true
+				stopPreviewMedia()
+			}
 			.setNeutralButton("Manage") { _, _ ->
-				stopPreviewAudio()
+				dialogDismissed = true
+				stopPreviewMedia()
 				showItemContextMenu(file)
 			}
-			.setOnDismissListener { stopPreviewAudio() }
-			.show()
+			.setOnDismissListener {
+				dialogDismissed = true
+				stopPreviewMedia()
+			}
+
+		if ((Utils.isAudio(file) || Utils.isVideo(file)) && MediaTrimmer.canTrim(file)) {
+			builder.setNegativeButton("Trim") { _, _ ->
+				dialogDismissed = true
+				stopPreviewMedia()
+				startActivity(MediaTrimActivity.createIntent(this, file))
+			}
+		}
+		builder.show()
 	}
 
 	private fun showRenameDialog(file: File) {
@@ -679,7 +746,7 @@ class MediaManagerActivity : AppCompatActivity() {
 			.show()
 	}
 
-	private fun stopPreviewAudio() {
+	private fun stopPreviewMedia() {
 		try {
 			previewPlayer?.let { player ->
 				if (player.isPlaying) player.stop()
@@ -689,23 +756,73 @@ class MediaManagerActivity : AppCompatActivity() {
 		} finally {
 			previewPlayer = null
 		}
+		try {
+			previewSurface?.release()
+		} catch (_: Exception) {
+		} finally {
+			previewSurface = null
+		}
 	}
 
 	private fun playPreviewAudio(file: File) {
-		stopPreviewAudio()
+		stopPreviewMedia()
 		try {
 			previewPlayer = MediaPlayer().apply {
 				setDataSource(file.absolutePath)
 				setOnPreparedListener { it.start() }
-				setOnCompletionListener { stopPreviewAudio() }
+				setOnCompletionListener { stopPreviewMedia() }
 				setOnErrorListener { _, _, _ ->
-					stopPreviewAudio()
+					stopPreviewMedia()
 					true
 				}
 				prepareAsync()
 			}
 		} catch (_: Exception) {
-			stopPreviewAudio()
+			stopPreviewMedia()
+		}
+	}
+
+	private fun playPreviewVideo(
+		file: File,
+		surfaceTexture: SurfaceTexture,
+		textureView: TextureView,
+		maxSizePx: Int,
+		isDismissed: () -> Boolean,
+	) {
+		stopPreviewMedia()
+		if (isDismissed()) return
+		try {
+			val surface = Surface(surfaceTexture)
+			previewSurface = surface
+			previewPlayer = MediaPlayer().apply {
+				setDataSource(file.absolutePath)
+				setSurface(surface)
+				isLooping = true
+				setOnPreparedListener { mp ->
+					if (isDismissed()) {
+						stopPreviewMedia()
+						return@setOnPreparedListener
+					}
+					val vw = mp.videoWidth
+					val vh = mp.videoHeight
+					if (vw > 0 && vh > 0) {
+						val scale = min(maxSizePx.toFloat() / vw, maxSizePx.toFloat() / vh)
+						textureView.layoutParams = FrameLayout.LayoutParams(
+							(vw * scale).toInt().coerceAtLeast(1),
+							(vh * scale).toInt().coerceAtLeast(1),
+							Gravity.CENTER,
+						)
+					}
+					mp.start()
+				}
+				setOnErrorListener { _, _, _ ->
+					stopPreviewMedia()
+					true
+				}
+				prepareAsync()
+			}
+		} catch (_: Exception) {
+			stopPreviewMedia()
 		}
 	}
 
