@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version_tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.0.2)'
         required: true
         type: string
       release_notes:
@@ -49,6 +49,19 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease
+
+      - name: Verify APK integrity and signature
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          echo "Built APK: $APK_FILE"
+          ls -lh "$APK_FILE"
+          if echo "$APK_FILE" | grep -qi "unsigned"; then
+            echo "Error: Release APK is unsigned. Check signingConfig in app/build.gradle.kts."
+            exit 1
+          fi
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_FILE"
+          "$BUILD_TOOLS/aapt2" dump badging "$APK_FILE" | head -n 25
 
       - name: Clean up keystore
         if: always()
