@@ -144,6 +144,11 @@
 						android:layout_marginTop="8dp"
 						android:text="@string/settings_backup_info" />
 
+					<TextView
+						style="@style/body_text"
+						android:layout_marginTop="4dp"
+						android:text="@string/whatsapp_sticker_notice" />
+
 					<com.google.android.material.progressindicator.LinearProgressIndicator
 						android:id="@+id/linearProgressIndicator"
 						android:layout_width="match_parent"
