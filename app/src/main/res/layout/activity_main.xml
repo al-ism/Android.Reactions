@@ -9,8 +9,7 @@
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:background="@color/accent"
-		android:paddingTop="@dimen/status_bar_padding"
-		>
+		android:paddingTop="@dimen/status_bar_padding">
 
 		<com.google.android.material.appbar.CollapsingToolbarLayout
 			android:layout_width="match_parent"
@@ -309,6 +308,17 @@
 							android:min="2"
 							android:progress="4" />
 					</LinearLayout>
+
+					<TextView
+						style="@style/body_text"
+						android:paddingTop="@dimen/content_margin"
+						android:text="@string/settings_backup_note" />
+
+					<Button
+						style="@style/button"
+						android:onClick="restoreSettings"
+						android:text="@string/restore_settings_button"
+						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
 			<!-- Info -->
@@ -389,8 +399,6 @@
 
 					<TextView
 						style="@style/body_text"
-						android:autoLink="web"
-						android:linksClickable="true"
 						android:id="@+id/links_text"
 						android:text="@string/links_text" />
 				</LinearLayout>
@@ -408,8 +416,6 @@
 
 					<TextView
 						style="@style/body_text"
-						android:autoLink="web"
-						android:linksClickable="true"
 						android:id="@+id/versionText"
 						android:text="@string/version_text" />
 				</LinearLayout>
@@ -436,6 +442,7 @@
 		</LinearLayout>
 
 	</androidx.core.widget.NestedScrollView>
+
 	<com.google.android.material.floatingactionbutton.FloatingActionButton
 		android:id="@+id/switchKeyboardFab"
 		android:layout_width="wrap_content"
@@ -447,4 +454,5 @@
 		app:backgroundTint="@color/accent"
 		app:srcCompat="@drawable/ic_keyboard"
 		app:tint="@color/onAccent" />
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
