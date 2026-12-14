@@ -48,6 +48,88 @@ object MediaStorageManager {
 		}
 	}
 
+	fun sniffMimeType(context: Context, uri: Uri): String? {
+		return try {
+			context.contentResolver.openInputStream(uri)?.use { input ->
+				val header = ByteArray(32)
+				val read = input.read(header)
+				if (read > 0) detectMimeFromHeader(header, read) else null
+			}
+		} catch (_: Exception) {
+			null
+		}
+	}
+
+	private fun detectMimeFromHeader(h: ByteArray, len: Int): String? {
+		fun ascii(start: Int, count: Int): String {
+			if (start + count > len) return ""
+			return String(h, start, count, Charsets.US_ASCII)
+		}
+
+		// GIF87a / GIF89a
+		if (len >= 6 && (ascii(0, 6) == "GIF87a" || ascii(0, 6) == "GIF89a")) {
+			return "image/gif"
+		}
+		// PNG
+		if (len >= 8 &&
+			h[0] == 0x89.toByte() && h[1] == 0x50.toByte() &&
+			h[2] == 0x4E.toByte() && h[3] == 0x47.toByte() &&
+			h[4] == 0x0D.toByte() && h[5] == 0x0A.toByte() &&
+			h[6] == 0x1A.toByte() && h[7] == 0x0A.toByte()
+		) {
+			return "image/png"
+		}
+		// JPEG
+		if (len >= 3 &&
+			h[0] == 0xFF.toByte() && h[1] == 0xD8.toByte() && h[2] == 0xFF.toByte()
+		) {
+			return "image/jpeg"
+		}
+		// RIFF containers (WebP / WAV)
+		if (len >= 12 && ascii(0, 4) == "RIFF") {
+			return when (ascii(8, 4)) {
+				"WEBP" -> "image/webp"
+				"WAVE" -> "audio/wav"
+				else -> null
+			}
+		}
+		// ISO BMFF containers (MP4 / 3GP / M4A / MOV / HEIF / AVIF)
+		if (len >= 12 && ascii(4, 4) == "ftyp") {
+			val brand = ascii(8, 4).lowercase()
+			return when {
+				brand == "m4a " || brand == "m4b " -> "audio/mp4"
+				brand.startsWith("3gp") -> "video/3gpp"
+				brand == "qt  " -> "video/quicktime"
+				brand in setOf("heic", "heix", "hevc", "mif1", "msf1") -> "image/heif"
+				brand == "avif" || brand == "avis" -> "image/avif"
+				else -> "video/mp4"
+			}
+		}
+		// EBML (WebM / MKV)
+		if (len >= 4 &&
+			h[0] == 0x1A.toByte() && h[1] == 0x45.toByte() &&
+			h[2] == 0xDF.toByte() && h[3] == 0xA3.toByte()
+		) {
+			return "video/webm"
+		}
+		// OGG / Opus
+		if (len >= 4 && ascii(0, 4) == "OggS") {
+			return "audio/ogg"
+		}
+		// FLAC
+		if (len >= 4 && ascii(0, 4) == "fLaC") {
+			return "audio/flac"
+		}
+		// MP3 (ID3 tag or raw frame sync)
+		if (len >= 3 && ascii(0, 3) == "ID3") {
+			return "audio/mpeg"
+		}
+		if (len >= 2 && h[0] == 0xFF.toByte() && (h[1].toInt() and 0xE0) == 0xE0) {
+			return "audio/mpeg"
+		}
+		return null
+	}
+
 	fun saveSettingsBackup(context: Context, rootTreeUri: Uri? = getSavedTreeUri(context)): Boolean {
 		if (rootTreeUri == null) return false
 		val rootDoc = DocumentFile.fromTreeUri(context, rootTreeUri) ?: return false
@@ -399,11 +481,19 @@ object MediaStorageManager {
 		sourceUri: Uri,
 		targetFolderRelativePath: String,
 		preferredFileName: String? = null,
+		fallbackMime: String? = null,
 	): Result<File> {
 		val contentResolver = context.contentResolver
-		val mime = contentResolver.getType(sourceUri)
+		val sniffedMime = sniffMimeType(context, sourceUri)
+		val resolverMime = contentResolver.getType(sourceUri)
+		val effectiveMime = sniffedMime ?: resolverMime ?: fallbackMime
+
 		val rawName = preferredFileName ?: queryDisplayName(context, sourceUri) ?: guessFallbackName()
-		val safeName = ensureExtension(sanitizeSegment(rawName).ifEmpty { guessFallbackName() }, mime)
+		val safeName = ensureExtension(
+			name = sanitizeSegment(rawName).ifEmpty { guessFallbackName() },
+			resolvedMime = effectiveMime,
+			fromMagicBytes = sniffedMime != null,
+		)
 
 		val internalRoot = getInternalRoot(context)
 		val targetDir = File(internalRoot, targetFolderRelativePath)
@@ -464,15 +554,18 @@ object MediaStorageManager {
 		return "reaction_${System.currentTimeMillis()}"
 	}
 
-	private fun ensureExtension(name: String, mime: String?): String {
-		if (name.contains('.')) return name
-		val ext = when (mime?.lowercase()) {
+	private fun extensionForMime(mime: String?): String? {
+		return when (mime?.lowercase()?.substringBefore(';')?.trim()) {
 			"image/gif" -> "gif"
 			"image/png" -> "png"
 			"image/webp" -> "webp"
 			"image/jpeg", "image/jpg" -> "jpg"
+			"image/heif", "image/heic" -> "heic"
+			"image/avif" -> "avif"
 			"video/mp4" -> "mp4"
 			"video/webm" -> "webm"
+			"video/3gpp" -> "3gp"
+			"video/quicktime" -> "mov"
 			"video/x-matroska" -> "mkv"
 			"audio/mpeg", "audio/mp3" -> "mp3"
 			"audio/ogg", "application/ogg" -> "ogg"
@@ -480,9 +573,33 @@ object MediaStorageManager {
 			"audio/mp4", "audio/m4a", "audio/x-m4a" -> "m4a"
 			"audio/wav", "audio/x-wav" -> "wav"
 			"audio/aac" -> "aac"
+			"audio/flac" -> "flac"
 			else -> null
 		}
-		return if (ext != null) "$name.$ext" else name
+	}
+
+	private fun ensureExtension(name: String, resolvedMime: String?, fromMagicBytes: Boolean): String {
+		val expectedExt = extensionForMime(resolvedMime)
+		val existingMime = Utils.getMimeTypeFromName(name)
+
+		if (existingMime != null) {
+			if (!fromMagicBytes || expectedExt == null || resolvedMime == null) {
+				return name
+			}
+			// Keep compatible container extensions (e.g., .mkv vs video/webm, .m4a vs audio/mp4)
+			val existingFamily = existingMime.substringBefore('/')
+			val resolvedFamily = resolvedMime.substringBefore('/')
+			val isCompatible = existingMime == resolvedMime ||
+				(existingFamily == resolvedFamily && resolvedMime != "image/gif" && existingMime != "image/gif")
+			if (isCompatible) {
+				return name
+			}
+			// Replace mismatched extension (e.g. .jpg given for actual GIF or MP4 bytes)
+			val base = name.substringBeforeLast('.')
+			return "$base.$expectedExt"
+		}
+
+		return if (expectedExt != null) "$name.$expectedExt" else name
 	}
 
 	private fun resolveUniqueName(dir: File, originalName: String): String {
