@@ -8,7 +8,6 @@ import android.view.View
 import androidx.documentfile.provider.DocumentFile
 import com.elvishew.xlog.XLog
 import com.fredhappyface.ewesticker.R
-
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -16,57 +15,57 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val MAX_FILES = 4096
-private const val MAX_PACK_SIZE = 128
+private const val MAX_PACK_SIZE = 256
 private const val BUFFER_SIZE = 64 * 1024 // 64 KB
 
-/**
- * The StickerImporter class includes a helper function to import stickers from a user-selected
- * stickerDirPath (see importStickers). The class requires the application baseContext and an
- * instance of Toaster (in turn requiring the application baseContext)
- *
- * @property context: application baseContext
- * @property toaster: an instance of Toaster (used to store an error state for later reporting to the
- * user)
- * @property progressBar: LinearProgressIndicator that we update as we import stickers
- */
 class StickerImporter(
 	private val context: Context,
 	private val toaster: Toaster,
 	private val progressBar: LinearProgressIndicator,
 ) {
-	private val supportedMimes = Utils.getSupportedMimes()
-	private val packSizes: MutableMap<String, Int> = mutableMapOf()
-	private var detectedStickers = 0
-	private var totalStickers = 0
+	private data class WalkedFile(val doc: DocumentFile, val relativeFolder: String)
+
+	private val packSizes = ConcurrentHashMap<String, AtomicInteger>()
+	private val detectedStickers = AtomicInteger(0)
+	private val totalStickers = AtomicInteger(0)
+	private val discoveredFolders = mutableSetOf<String>()
 
 	private val mainHandler = Handler(Looper.getMainLooper())
 
-	private fun updateProgressBar(currentProgress: Int, totalStickers: Int) {
-		val progressPercentage = (currentProgress.toFloat() / totalStickers.toFloat()) * 100
+	private fun updateProgressBar(currentProgress: Int, totalCount: Int) {
+		if (totalCount <= 0) return
+		val progressPercentage = (currentProgress.toFloat() / totalCount.toFloat()) * 100
 		progressBar.progress = progressPercentage.toInt()
 	}
 
-	/**
-	 * Used by the ACTION_OPEN_DOCUMENT_TREE handler function to copy stickers from a
-	 * stickerDirPath to the application internal storage for access later on by the
-	 * keyboard
-	 *
-	 * @param stickerDirPath a URI to the stickers directory to import into EweSticker
-	 */
 	suspend fun importStickers(stickerDirPath: String): Int {
-		XLog.i("Removing old stickers...")
-		File(context.filesDir, "stickers").deleteRecursively()
+		XLog.i("Refreshing media library...")
+		val internalRoot = MediaStorageManager.getInternalRoot(context)
+		internalRoot.deleteRecursively()
+
+		val treeUri = Uri.parse(stickerDirPath)
+		MediaStorageManager.ensureCategoryDirectories(context, treeUri)
+
 		withContext(Dispatchers.Main) {
 			progressBar.visibility = View.VISIBLE
 			progressBar.isIndeterminate = true
 		}
 
 		XLog.i("Walking $stickerDirPath...")
-		val leafNodes = fileWalk(DocumentFile.fromTreeUri(context, Uri.parse(stickerDirPath)))
+		val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
+		val leafNodes = fileWalk(rootDoc)
+
+		// Recreate all discovered folders (including empty category/user subfolders)
+		for (folder in discoveredFolders) {
+			File(internalRoot, folder).mkdirs()
+		}
+
 		if (leafNodes.size > MAX_FILES) {
-			XLog.w("Found more than $MAX_FILES stickers, notify user")
+			XLog.w("Found more than $MAX_FILES items, notify user")
 			toaster.setMessage(context.getString(R.string.imported_031, MAX_FILES))
 		}
 
@@ -74,14 +73,13 @@ class StickerImporter(
 			progressBar.isIndeterminate = false
 		}
 
-		// Perform concurrent file copy operations
-		XLog.i("Perform concurrent file copy operations...")
+		val toCopy = leafNodes.take(MAX_FILES)
 		withContext(Dispatchers.IO) {
-			leafNodes.take(MAX_FILES).mapIndexed { index, file ->
+			toCopy.mapIndexed { index, item ->
 				async {
-					importSticker(file)
+					importSticker(item)
 					mainHandler.post {
-						updateProgressBar(index + 1, leafNodes.size)
+						updateProgressBar(index + 1, toCopy.size)
 					}
 				}
 			}.awaitAll()
@@ -91,45 +89,42 @@ class StickerImporter(
 			progressBar.visibility = View.GONE
 		}
 
-		XLog.i("Copied $totalStickers / $detectedStickers")
-
-		return totalStickers
+		XLog.i("Copied ${totalStickers.get()} / ${detectedStickers.get()}")
+		return totalStickers.get()
 	}
 
-	/**
-	 * Copies stickers from source to internal storage
-	 *
-	 * @param sticker sticker to copy over
-	 *
-	 * @return 1 if sticker imported successfully else 0
-	 */
-	private suspend fun importSticker(sticker: DocumentFile) {
-		val parentDir = sticker.parentFile?.name ?: "__default__"
-		val packSize = packSizes[parentDir] ?: 0
-		if (packSize > MAX_PACK_SIZE) {
-			XLog.w("Found more than $MAX_PACK_SIZE stickers in '$parentDir', notify user")
-			toaster.setMessage(context.getString(R.string.imported_032, MAX_PACK_SIZE, parentDir))
+	private suspend fun importSticker(item: WalkedFile) {
+		val sticker = item.doc
+		val fileName = sticker.name ?: return
+		val targetFolder = item.relativeFolder.ifBlank {
+			Utils.defaultCategoryForMime(sticker.type, fileName)
+		}
+
+		val count = packSizes.computeIfAbsent(targetFolder) { AtomicInteger(0) }.incrementAndGet()
+		if (count > MAX_PACK_SIZE) {
+			XLog.w("Found more than $MAX_PACK_SIZE items in '$targetFolder'")
+			toaster.setMessage(context.getString(R.string.imported_032, MAX_PACK_SIZE, targetFolder))
 			return
 		}
-		if (sticker.type !in supportedMimes) {
-			XLog.w("'$parentDir/${sticker.name}' is not a supported mimetype (${sticker.type}), notify user")
+
+		if (!Utils.isSupportedFile(fileName, sticker.type)) {
+			XLog.w("'$targetFolder/$fileName' is not a supported format (${sticker.type})")
 			toaster.setMessage(
 				context.getString(
 					R.string.imported_033,
-					sticker.type,
-					parentDir,
-					sticker.name
-				)
+					sticker.type ?: "unknown",
+					targetFolder,
+					fileName,
+				),
 			)
 			return
 		}
-		packSizes[parentDir] = packSize + 1
 
 		val contentResolver = context.contentResolver
 		try {
 			val inputStream = contentResolver.openInputStream(sticker.uri)
 			if (inputStream != null) {
-				val destSticker = File(context.filesDir, "stickers/$parentDir/${sticker.name}")
+				val destSticker = File(MediaStorageManager.getInternalRoot(context), "$targetFolder/$fileName")
 				destSticker.parentFile?.mkdirs()
 
 				withContext(Dispatchers.IO) {
@@ -139,43 +134,40 @@ class StickerImporter(
 						}
 					}
 				}
-				withContext(Dispatchers.IO) {
-					inputStream.close()
-				}
-				totalStickers++
+				totalStickers.incrementAndGet()
 			}
 		} catch (e: IOException) {
-			XLog.e("There was an IOException when copying '${parentDir}/${sticker.name}'!")
+			XLog.e("IOException when copying '$targetFolder/$fileName'!")
 			XLog.e(e)
 		}
 	}
 
-	/**
-	 * Get a MutableSet of DocumentFiles from a root node
-	 *
-	 * @param rootNode parent dir to get all files from
-	 * @return MutableSet<DocumentFile> set of files
-	 */
-	private fun fileWalk(rootNode: DocumentFile?): Set<DocumentFile> {
-		val leafNodes = mutableSetOf<DocumentFile>()
-		val stack = ArrayDeque<DocumentFile?>()
+	private fun fileWalk(rootNode: DocumentFile?): List<WalkedFile> {
+		val leafNodes = mutableListOf<WalkedFile>()
+		val stack = ArrayDeque<Pair<DocumentFile, String>>()
 
-		rootNode?.let { stack.addLast(it) }
+		if (rootNode != null) {
+			stack.addLast(rootNode to "")
+		}
 
-		while (stack.isNotEmpty() && leafNodes.size < MAX_FILES) {
-			val currentFile = stack.removeLast()
+		while (stack.isNotEmpty() && leafNodes.size < MAX_FILES + 1) {
+			val (currentDir, currentRelPath) = stack.removeLast()
 
-			currentFile?.listFiles()?.forEach { file ->
-				if (file.isFile) {
-					leafNodes.add(file)
-					detectedStickers++
-
-					if (leafNodes.size > MAX_FILES + 1) {
-						XLog.w("Found more than ${MAX_FILES + 1} stickers, so returning early")
+			currentDir.listFiles().forEach { child ->
+				val childName = child.name ?: return@forEach
+				if (childName.startsWith(".") || childName == "__compatSticker__") {
+					return@forEach
+				}
+				if (child.isDirectory) {
+					val nextRel = if (currentRelPath.isEmpty()) childName else "$currentRelPath/$childName"
+					discoveredFolders.add(nextRel)
+					stack.addLast(child to nextRel)
+				} else if (child.isFile) {
+					leafNodes.add(WalkedFile(child, currentRelPath))
+					detectedStickers.incrementAndGet()
+					if (leafNodes.size > MAX_FILES) {
 						return leafNodes
 					}
-				} else if (file.isDirectory) {
-					stack.addLast(file)
 				}
 			}
 		}
