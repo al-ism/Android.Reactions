@@ -44,23 +44,43 @@ android {
 		generateLocaleConfig = true
 	}
 
+	val buildNum = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 	defaultConfig {
 		applicationId = "com.alism.reaktions"
 		minSdk = 26
 		targetSdk = 35
-		versionCode = 1
-		versionName = "1.0.0"
+		versionCode = 100 + buildNum
+		versionName = "1.0.$buildNum"
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		setProperty("archivesBaseName", "$applicationId-$versionName")
+	}
+
+	val fixedKeystore = file("reaktions.jks")
+	signingConfigs {
+		create("fixed") {
+			if (fixedKeystore.exists()) {
+				storeFile = fixedKeystore
+				storePassword = System.getenv("KEY_STORE_PASSWORD") ?: ""
+				keyAlias = System.getenv("KEY_ALIAS") ?: ""
+				keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+			}
+		}
 	}
 
 	buildTypes {
 		getByName("debug") {
 			versionNameSuffix = "-debug"
+			if (fixedKeystore.exists()) {
+				signingConfig = signingConfigs.getByName("fixed")
+			}
 		}
 		getByName("release") {
 			proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
 			isMinifyEnabled = false
+			if (fixedKeystore.exists()) {
+				signingConfig = signingConfigs.getByName("fixed")
+			}
 		}
 	}
 
