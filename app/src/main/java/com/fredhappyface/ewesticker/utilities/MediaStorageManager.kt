@@ -13,7 +13,7 @@ import java.io.IOException
 object MediaStorageManager {
 	private const val BUFFER_SIZE = 64 * 1024
 	const val SETTINGS_FILE_NAME = "reaktions_settings.json"
-	private const val PREF_LIBRARY_VERSION = "libraryVersion"
+	private const val BACKUP_PREFS_NAME = "backup_prefs"
 
 	fun getInternalRoot(context: Context): File = File(context.filesDir, "stickers")
 
@@ -29,19 +29,17 @@ object MediaStorageManager {
 
 	fun bumpLibraryVersion(context: Context) {
 		val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-		prefs.edit().putLong(PREF_LIBRARY_VERSION, System.currentTimeMillis()).apply()
+		prefs.edit()
+			.putLong("libraryVersion", System.currentTimeMillis())
+			.putInt("numStickersImported", countInternalMediaFiles(context))
+			.apply()
 	}
 
-	fun getLibraryVersion(context: Context): Long {
-		val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-		return prefs.getLong(PREF_LIBRARY_VERSION, 0L)
-	}
-
-	fun countLocalMediaFiles(context: Context): Int {
+	fun countInternalMediaFiles(context: Context): Int {
 		val root = getInternalRoot(context)
 		if (!root.exists()) return 0
-		return root.walkTopDown().count { f ->
-			f.isFile && !f.absolutePath.contains("__compatSticker__")
+		return root.walkTopDown().count { file ->
+			file.isFile && !file.absolutePath.contains("__compatSticker__")
 		}
 	}
 
@@ -50,57 +48,51 @@ object MediaStorageManager {
 		val rootDoc = DocumentFile.fromTreeUri(context, rootTreeUri) ?: return false
 		if (!rootDoc.canWrite()) return false
 
-		val backupPrefs = context.getSharedPreferences("backup_prefs", Context.MODE_PRIVATE)
+		val prefs = context.getSharedPreferences(BACKUP_PREFS_NAME, Context.MODE_PRIVATE)
 		val json = JSONObject().apply {
 			put("version", 1)
-			put("showBackButton", backupPrefs.getBoolean("showBackButton", true))
-			put("showSearchButton", backupPrefs.getBoolean("showSearchButton", true))
-			put("vibrate", backupPrefs.getBoolean("vibrate", true))
-			put("vertical", backupPrefs.getBoolean("vertical", false))
-			put("restoreOnClose", backupPrefs.getBoolean("restoreOnClose", false))
-			put("scroll", backupPrefs.getBoolean("scroll", false))
-			put("insensitiveSort", backupPrefs.getBoolean("insensitiveSort", false))
-			put("isPngFallback", backupPrefs.getBoolean("isPngFallback", true))
-			put("iconsPerX", backupPrefs.getInt("iconsPerX", 3))
-			put("iconSize", backupPrefs.getInt("iconSize", 80))
+			put("showBackButton", prefs.getBoolean("showBackButton", true))
+			put("showSearchButton", prefs.getBoolean("showSearchButton", true))
+			put("vibrate", prefs.getBoolean("vibrate", true))
+			put("vertical", prefs.getBoolean("vertical", false))
+			put("restoreOnClose", prefs.getBoolean("restoreOnClose", false))
+			put("scroll", prefs.getBoolean("scroll", false))
+			put("insensitiveSort", prefs.getBoolean("insensitiveSort", false))
+			put("isPngFallback", prefs.getBoolean("isPngFallback", true))
+			put("iconsPerX", prefs.getInt("iconsPerX", 3))
+			put("iconSize", prefs.getInt("iconSize", 80))
 		}
 
-		val existing = rootDoc.findFile(SETTINGS_FILE_NAME)
-		val targetDoc = if (existing != null && existing.isFile) {
-			existing
-		} else {
-			rootDoc.createFile("application/json", SETTINGS_FILE_NAME) ?: return false
-		}
-
-		val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
 		return try {
-			val out = try {
-				context.contentResolver.openOutputStream(targetDoc.uri, "wt")
+			val doc = rootDoc.findFile(SETTINGS_FILE_NAME)
+				?: rootDoc.createFile("application/octet-stream", SETTINGS_FILE_NAME)
+				?: return false
+			val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
+			val stream = try {
+				context.contentResolver.openOutputStream(doc.uri, "wt")
 			} catch (_: Exception) {
-				context.contentResolver.openOutputStream(targetDoc.uri)
-			}
-			out?.use { it.write(bytes) }
+				context.contentResolver.openOutputStream(doc.uri)
+			} ?: return false
+			stream.use { it.write(bytes) }
 			true
 		} catch (e: Exception) {
-			XLog.e("Failed to save settings backup", e)
+			XLog.e("Failed saving $SETTINGS_FILE_NAME", e)
 			false
 		}
 	}
 
-	fun restoreSettingsBackup(context: Context, rootTreeUri: Uri? = getSavedTreeUri(context)): Boolean {
+	fun restoreSettingsBackupIfPresent(context: Context, rootTreeUri: Uri? = getSavedTreeUri(context)): Boolean {
 		if (rootTreeUri == null) return false
 		val rootDoc = DocumentFile.fromTreeUri(context, rootTreeUri) ?: return false
-		val settingsDoc = rootDoc.findFile(SETTINGS_FILE_NAME) ?: return false
-		if (!settingsDoc.isFile) return false
+		val doc = rootDoc.findFile(SETTINGS_FILE_NAME) ?: return false
+		if (!doc.isFile) return false
 
 		return try {
-			val rawText = context.contentResolver.openInputStream(settingsDoc.uri)
-				?.bufferedReader(Charsets.UTF_8)
-				?.use { it.readText() }
-				?: return false
-			val json = JSONObject(rawText)
-			val editor = context.getSharedPreferences("backup_prefs", Context.MODE_PRIVATE).edit()
-
+			val raw = context.contentResolver.openInputStream(doc.uri)?.bufferedReader(Charsets.UTF_8)?.use {
+				it.readText()
+			} ?: return false
+			val json = JSONObject(raw)
+			val editor = context.getSharedPreferences(BACKUP_PREFS_NAME, Context.MODE_PRIVATE).edit()
 			if (json.has("showBackButton")) editor.putBoolean("showBackButton", json.getBoolean("showBackButton"))
 			if (json.has("showSearchButton")) editor.putBoolean("showSearchButton", json.getBoolean("showSearchButton"))
 			if (json.has("vibrate")) editor.putBoolean("vibrate", json.getBoolean("vibrate"))
@@ -109,17 +101,12 @@ object MediaStorageManager {
 			if (json.has("scroll")) editor.putBoolean("scroll", json.getBoolean("scroll"))
 			if (json.has("insensitiveSort")) editor.putBoolean("insensitiveSort", json.getBoolean("insensitiveSort"))
 			if (json.has("isPngFallback")) editor.putBoolean("isPngFallback", json.getBoolean("isPngFallback"))
-			if (json.has("iconsPerX")) {
-				editor.putInt("iconsPerX", json.getInt("iconsPerX").coerceIn(2, 6))
-			}
-			if (json.has("iconSize")) {
-				editor.putInt("iconSize", json.getInt("iconSize").coerceIn(40, 160))
-			}
-
+			if (json.has("iconsPerX")) editor.putInt("iconsPerX", json.getInt("iconsPerX").coerceIn(2, 6))
+			if (json.has("iconSize")) editor.putInt("iconSize", json.getInt("iconSize").coerceIn(40, 160))
 			editor.apply()
 			true
 		} catch (e: Exception) {
-			XLog.e("Failed to restore settings backup", e)
+			XLog.e("Failed restoring $SETTINGS_FILE_NAME", e)
 			false
 		}
 	}
@@ -175,16 +162,8 @@ object MediaStorageManager {
 
 		return folders.sortedWith(
 			compareBy<String> { Utils.categoryOrder(it) }
-				.thenBy { it.lowercase() },
+				.thenBy { it.lowercase() }
 		)
-	}
-
-	fun listFoldersForCategory(context: Context, category: String): List<String> {
-		val normalized = category.lowercase()
-		return listRelativeFolders(context).filter {
-			it.equals(normalized, ignoreCase = true) ||
-				it.startsWith("$normalized/", ignoreCase = true)
-		}
 	}
 
 	fun getOrCreateDocumentDir(rootDoc: DocumentFile, relativeFolder: String): DocumentFile? {
@@ -233,7 +212,6 @@ object MediaStorageManager {
 				getOrCreateDocumentDir(rootDoc, fullRelative)
 			}
 		}
-		bumpLibraryVersion(context)
 		return Result.success(fullRelative)
 	}
 
@@ -296,14 +274,13 @@ object MediaStorageManager {
 		}
 
 		val oldRelativePath = getRelativePath(internalRoot, internalFile)
-		val mime = Utils.getMimeType(internalFile) ?: "application/octet-stream"
 
 		val treeUri = getSavedTreeUri(context)
 		if (treeUri != null) {
 			val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
 			if (rootDoc != null && rootDoc.canWrite()) {
 				val destDocDir = getOrCreateDocumentDir(rootDoc, targetFolderRelativePath)
-				val newDoc = destDocDir?.createFile(mime, uniqueName)
+				val newDoc = destDocDir?.createFile("application/octet-stream", uniqueName)
 				if (newDoc != null) {
 					try {
 						context.contentResolver.openOutputStream(newDoc.uri)?.use { out ->
@@ -357,9 +334,7 @@ object MediaStorageManager {
 	): Result<File> {
 		val contentResolver = context.contentResolver
 		val mime = contentResolver.getType(sourceUri)
-		val rawName = preferredFileName?.takeIf { it.isNotBlank() }
-			?: queryDisplayName(context, sourceUri)
-			?: guessFallbackName()
+		val rawName = preferredFileName ?: queryDisplayName(context, sourceUri) ?: guessFallbackName()
 		val safeName = ensureExtension(sanitizeSegment(rawName).ifEmpty { guessFallbackName() }, mime)
 
 		val internalRoot = getInternalRoot(context)
@@ -386,8 +361,7 @@ object MediaStorageManager {
 			val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
 			if (rootDoc != null && rootDoc.canWrite()) {
 				val destDocDir = getOrCreateDocumentDir(rootDoc, targetFolderRelativePath)
-				val effectiveMime = mime ?: Utils.getMimeType(destInternal) ?: "application/octet-stream"
-				val destDoc = destDocDir?.createFile(effectiveMime, finalName)
+				val destDoc = destDocDir?.createFile("application/octet-stream", finalName)
 				if (destDoc != null) {
 					try {
 						contentResolver.openOutputStream(destDoc.uri)?.use { out ->
@@ -424,11 +398,11 @@ object MediaStorageManager {
 
 	private fun ensureExtension(name: String, mime: String?): String {
 		if (name.contains('.')) return name
-		val ext = when (mime?.lowercase()?.substringBefore(';')?.trim()) {
+		val ext = when (mime?.lowercase()) {
 			"image/gif" -> "gif"
 			"image/png" -> "png"
 			"image/webp" -> "webp"
-			"image/jpeg" -> "jpg"
+			"image/jpeg", "image/jpg" -> "jpg"
 			"video/mp4" -> "mp4"
 			"video/webm" -> "webm"
 			"video/x-matroska" -> "mkv"
