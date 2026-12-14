@@ -6,9 +6,11 @@ import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import coil.dispose
 import coil.load
 import com.fredhappyface.ewesticker.R
 import com.fredhappyface.ewesticker.utilities.StickerClickListener
+import com.fredhappyface.ewesticker.utilities.Utils
 import com.fredhappyface.ewesticker.view.StickerPackViewHolder
 import java.io.File
 
@@ -18,9 +20,7 @@ class StickerPackAdapter(
 	private val listener: StickerClickListener,
 	private val gestureDetector: GestureDetector,
 	private val vibrate: Boolean,
-) :
-
-	RecyclerView.Adapter<StickerPackViewHolder>() {
+) : RecyclerView.Adapter<StickerPackViewHolder>() {
 
 	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StickerPackViewHolder {
 		val itemView = LayoutInflater.from(parent.context)
@@ -30,9 +30,18 @@ class StickerPackAdapter(
 
 	override fun onBindViewHolder(holder: StickerPackViewHolder, position: Int) {
 		val stickerFile = stickers[position]
-		holder.stickerThumbnail.load(stickerFile)
 		holder.stickerThumbnail.layoutParams.height = iconSize
 		holder.stickerThumbnail.layoutParams.width = iconSize
+
+		if (Utils.isAudio(stickerFile)) {
+			holder.stickerThumbnail.dispose()
+			holder.stickerThumbnail.setImageBitmap(
+				Utils.createAudioTileBitmap(stickerFile.nameWithoutExtension, iconSize),
+			)
+		} else {
+			holder.stickerThumbnail.load(stickerFile)
+		}
+
 		holder.stickerThumbnail.tag = stickerFile
 		holder.stickerThumbnail.setOnClickListener {
 			val file = it.tag as File
