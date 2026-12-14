@@ -35,6 +35,11 @@ object MediaStorageManager {
 			.apply()
 	}
 
+	fun getLibraryVersion(context: Context): Long {
+		val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+		return prefs.getLong("libraryVersion", 0L)
+	}
+
 	fun countInternalMediaFiles(context: Context): Int {
 		val root = getInternalRoot(context)
 		if (!root.exists()) return 0
