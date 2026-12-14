@@ -186,6 +186,15 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		this.allStickers = collected
 	}
 
+	private fun refreshIfLibraryChanged() {
+		val currentVersion = MediaStorageManager.getLibraryVersion(this)
+		if (currentVersion != this.loadedLibraryVersion && this::packsList.isInitialized) {
+			this.loadedLibraryVersion = currentVersion
+			loadPacksRecursively()
+			createTopCategoryBar()
+		}
+	}
+
 	private fun categoryOfPack(packPath: String): String {
 		val top = packPath.substringBefore('/').lowercase()
 		return if (top in Utils.CATEGORIES) top else OTHER_CATEGORY
@@ -263,9 +272,10 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				)
 				.toInt()
 
-		// Default neutral key color (matches standard keys, never accent highlight)
+		// Clear XML tint so the neutral key icon color matches standard keyboard keys
 		val isDarkBg = ColorUtils.calculateLuminance(getColor(R.color.bg)) < 0.5
 		val defaultKeyIconColor = if (isDarkBg) Color.parseColor("#E6EAF0") else Color.parseColor("#3C4043")
+		this.pinnedBackButton.imageTintList = null
 		this.pinnedBackButton.setColorFilter(defaultKeyIconColor)
 
 		val showBack = this.backupSharedPreferences.getBoolean("showBackButton", true)
@@ -298,12 +308,12 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 	override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
 		super.onStartInputView(info, restarting)
-		val currentVersion = MediaStorageManager.getLibraryVersion(this)
-		if (currentVersion != this.loadedLibraryVersion && this::packsList.isInitialized) {
-			this.loadedLibraryVersion = currentVersion
-			loadPacksRecursively()
-			createTopCategoryBar()
-		}
+		refreshIfLibraryChanged()
+	}
+
+	override fun onWindowShown() {
+		super.onWindowShown()
+		refreshIfLibraryChanged()
 	}
 
 	override fun onFinishInput() {
@@ -598,11 +608,13 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		val searchResults = qwertyLayout.findViewById<LinearLayout>(R.id.search_results)
 
 		val searchResultsHeight =
-			packContent.layoutParams.height -
-				(
-					resources.getDimension(R.dimen.qwerty_row_height) +
-						resources.getDimension(R.dimen.qwerty_row_height) * 4
-					)
+			(
+				packContent.layoutParams.height -
+					(
+						resources.getDimension(R.dimen.qwerty_row_height) +
+							resources.getDimension(R.dimen.qwerty_row_height) * 4
+						)
+				).coerceAtLeast(dpToPx(64).toFloat())
 
 		searchResults.layoutParams.height = searchResultsHeight.toInt()
 
@@ -723,7 +735,32 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	override fun onStickerClicked(sticker: File) {
 		stopPreviewAudio()
 		this.recentCache.add(sticker.path)
-		this.stickerSender.sendSticker(sticker)
+		if (this::stickerSender.isInitialized) {
+			this.stickerSender.sendSticker(sticker)
+		}
+	}
+
+	private fun createContextActionButton(label: String, bgColor: Int, onClick: () -> Unit): TextView {
+		return TextView(this).apply {
+			text = label
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+			setTextColor(Color.WHITE)
+			setTypeface(null, Typeface.BOLD)
+			gravity = Gravity.CENTER
+			setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8))
+			background = GradientDrawable().apply {
+				cornerRadius = dpToPx(18).toFloat()
+				setColor(bgColor)
+			}
+			layoutParams = LinearLayout.LayoutParams(
+				LinearLayout.LayoutParams.WRAP_CONTENT,
+				LinearLayout.LayoutParams.WRAP_CONTENT,
+			).apply {
+				marginStart = dpToPx(6)
+				marginEnd = dpToPx(6)
+			}
+			setOnClickListener { onClick() }
+		}
 	}
 
 	override fun onStickerLongClicked(sticker: File) {
@@ -736,14 +773,16 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			} else {
 				this.keyboardHeight + dpToPx(88)
 			}
+
+		val previewSize = (this.fullIconSize * 0.72).toInt().coerceAtLeast(dpToPx(96))
 		val fSticker = fullStickerLayout.findViewById<ImageButton>(R.id.stickerButton)
-		fSticker.layoutParams.height = this.fullIconSize
-		fSticker.layoutParams.width = this.fullIconSize
+		fSticker.layoutParams.height = previewSize
+		fSticker.layoutParams.width = previewSize
 
 		if (Utils.isAudio(sticker)) {
 			fSticker.dispose()
 			fSticker.setImageBitmap(
-				Utils.createAudioTileBitmap(sticker.nameWithoutExtension, this.fullIconSize),
+				Utils.createAudioTileBitmap(sticker.nameWithoutExtension, previewSize),
 			)
 			playPreviewAudio(sticker)
 		} else {
@@ -761,10 +800,69 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		} ?: ""
 		fText.text = getString(R.string.sticker_pack_info, stickerName, trimString(folderRel))
 
-		val dismiss = View.OnClickListener {
+		val dismissAction = {
 			stopPreviewAudio()
 			this.keyboardRoot.removeView(fullStickerLayout)
 		}
+
+		// Context menu action bar at bottom of the long-press overlay
+		val actionBar = LinearLayout(this).apply {
+			orientation = LinearLayout.HORIZONTAL
+			gravity = Gravity.CENTER
+			setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(10))
+			background = GradientDrawable().apply {
+				cornerRadius = dpToPx(22).toFloat()
+				setColor(Color.parseColor("#CC1B1F27"))
+			}
+			layoutParams = RelativeLayout.LayoutParams(
+				RelativeLayout.LayoutParams.WRAP_CONTENT,
+				RelativeLayout.LayoutParams.WRAP_CONTENT,
+			).apply {
+				addRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
+				addRule(RelativeLayout.CENTER_HORIZONTAL)
+				bottomMargin = dpToPx(10)
+			}
+		}
+
+		actionBar.addView(
+			createContextActionButton("Rename", Color.parseColor("#3949AB")) {
+				dismissAction()
+				startActivity(
+					MediaActionActivity.createIntent(
+						this,
+						MediaActionActivity.ACTION_RENAME,
+						sticker,
+					),
+				)
+			},
+		)
+		actionBar.addView(
+			createContextActionButton("Move", Color.parseColor("#00897B")) {
+				dismissAction()
+				startActivity(
+					MediaActionActivity.createIntent(
+						this,
+						MediaActionActivity.ACTION_MOVE,
+						sticker,
+					),
+				)
+			},
+		)
+		actionBar.addView(
+			createContextActionButton("Delete", Color.parseColor("#C62828")) {
+				dismissAction()
+				startActivity(
+					MediaActionActivity.createIntent(
+						this,
+						MediaActionActivity.ACTION_DELETE,
+						sticker,
+					),
+				)
+			},
+		)
+		fullStickerLayout.addView(actionBar)
+
+		val dismiss = View.OnClickListener { dismissAction() }
 		fullStickerLayout.setOnClickListener(dismiss)
 		fSticker.setOnClickListener(dismiss)
 		this.keyboardRoot.addView(fullStickerLayout)
@@ -812,7 +910,8 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				abs(if (vertical) diffX else diffY) > SWIPE_THRESHOLD &&
 				abs(if (vertical) velocityX else velocityY) > SWIPE_VELOCITY_THRESHOLD
 			) {
-				if (diffX > 0) {
+				val primaryDelta = if (vertical) diffX else diffY
+				if (primaryDelta > 0) {
 					switchToPreviousPack()
 				} else {
 					switchToNextPack()
