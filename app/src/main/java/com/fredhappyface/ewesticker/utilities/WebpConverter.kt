@@ -14,6 +14,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
+import android.view.Surface
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -421,7 +422,7 @@ object WebpConverter {
 
 		val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
 		var muxer: MediaMuxer? = null
-		var surface: android.view.Surface? = null
+		var surface: Surface? = null
 		var muxerStarted = false
 		var videoTrackIndex = -1
 		var nextOutputPtsUs = 0L
@@ -712,13 +713,28 @@ object WebpConverter {
 				val gRange = box.gMax - box.gMin
 				val bRange = box.bMax - box.bMin
 
-				val slice = box.keys.copyOfRange(box.start, box.end)
-				when {
-					rRange >= gRange && rRange >= bRange -> slice.sortBy { (it ushr 10) and 0x1F }
-					gRange >= bRange -> slice.sortBy { (it ushr 5) and 0x1F }
-					else -> slice.sortBy { it and 0x1F }
+				val shift = when {
+					rRange >= gRange && rRange >= bRange -> 10
+					gRange >= bRange -> 5
+					else -> 0
 				}
-				System.arraycopy(slice, 0, box.keys, box.start, slice.size)
+				val counts = IntArray(32)
+				for (i in box.start until box.end) {
+					counts[(box.keys[i] ushr shift) and 0x1F]++
+				}
+				val offsets = IntArray(32)
+				var offset = 0
+				for (c in 0 until 32) {
+					offsets[c] = offset
+					offset += counts[c]
+				}
+				val sorted = IntArray(box.count)
+				for (i in box.start until box.end) {
+					val k = box.keys[i]
+					val ch = (k ushr shift) and 0x1F
+					sorted[offsets[ch]++] = k
+				}
+				System.arraycopy(sorted, 0, box.keys, box.start, sorted.size)
 
 				var totalWeight = 0L
 				for (i in box.start until box.end) {
@@ -793,74 +809,4 @@ object WebpConverter {
 				bitCount = 0
 			}
 			if (subBlockPos > 0) {
-				out.write(subBlockPos)
-				out.write(subBlock, 0, subBlockPos)
-				subBlockPos = 0
-			}
-		}
-
-		private fun encodeLzw(indexed: ByteArray) {
-			val clearCode = 256
-			val eoiCode = 257
-			var nextCode = 258
-			var codeSize = 9
-
-			subBlockPos = 0
-			bitBuffer = 0
-			bitCount = 0
-			clearLzwTable()
-			emitBits(clearCode, codeSize)
-
-			if (indexed.isEmpty()) {
-				emitBits(eoiCode, codeSize)
-				flushBits()
-				return
-			}
-
-			var prefix = indexed[0].toInt() and 0xFF
-
-			for (i in 1 until indexed.size) {
-				val k = indexed[i].toInt() and 0xFF
-				val combined = (prefix shl 8) or k
-				var slot = ((combined * 2654435761L).toInt() and 0x7FFFFFFF) % hashSize
-				var found = -1
-
-				while (hashStamps[slot] == hashGeneration) {
-					if (hashKeys[slot] == combined) {
-						found = hashValues[slot]
-						break
-					}
-					slot++
-					if (slot == hashSize) slot = 0
-				}
-
-				if (found >= 0) {
-					prefix = found
-				} else {
-					emitBits(prefix, codeSize)
-					if (nextCode < 4096) {
-						if (nextCode == (1 shl codeSize) && codeSize < 12) {
-							codeSize++
-						}
-						hashStamps[slot] = hashGeneration
-						hashKeys[slot] = combined
-						hashValues[slot] = nextCode++
-					} else {
-						emitBits(clearCode, codeSize)
-						clearLzwTable()
-						nextCode = 258
-						codeSize = 9
-					}
-					prefix = k
-				}
-			}
-
-			emitBits(prefix, codeSize)
-			if (nextCode == (1 shl codeSize) && codeSize < 12) {
-				codeSize++
-			}
-			emitBits(eoiCode, codeSize)
-			flushBits()
-		}
-	}
-}
+				out
