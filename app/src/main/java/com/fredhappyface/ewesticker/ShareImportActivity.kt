@@ -1,7 +1,9 @@
 package com.fredhappyface.ewesticker
 
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.util.TypedValue
@@ -100,20 +102,45 @@ class ShareImportActivity : AppCompatActivity() {
 				"Importing ${sharedUris.size} items"
 			}
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-			setPadding(0, dp(4), 0, dp(16))
+			setPadding(0, dp(4), 0, dp(14))
 		}
 		root.addView(subtitle)
 
+		val isWebpImport = sharedUris.any { uri ->
+			val mime = (contentResolver.getType(uri) ?: intent.type)?.lowercase()
+			val name = MediaStorageManager.queryDisplayName(this, uri)?.lowercase()
+			mime == "image/webp" || name?.endsWith(".webp") == true
+		}
+
+		if (isWebpImport) {
+			val webpNotice = TextView(this).apply {
+				text = getString(R.string.whatsapp_sticker_notice)
+				setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+				setTextColor(Color.parseColor("#E6EAF0"))
+				setPadding(dp(12), dp(10), dp(12), dp(10))
+				background = GradientDrawable().apply {
+					cornerRadius = dp(10).toFloat()
+					setColor(Color.parseColor("#333846"))
+				}
+				layoutParams = LinearLayout.LayoutParams(
+					LinearLayout.LayoutParams.MATCH_PARENT,
+					LinearLayout.LayoutParams.WRAP_CONTENT,
+				).apply {
+					bottomMargin = dp(14)
+				}
+			}
+			root.addView(webpNotice)
+		}
+
 		if (MediaStorageManager.getSavedTreeUri(this) == null) {
 			val warning = TextView(this).apply {
-				text = "Note: No Reaktions root folder is set yet. Items will save inside the app until you choose a root folder in Reaktions."
+				text = "No root folder selected. Items will save inside the app until a root folder is set."
 				setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
 				setPadding(0, 0, 0, dp(12))
 			}
 			root.addView(warning)
 		}
 
-		// Preview box
 		val preview = ImageView(this).apply {
 			layoutParams = LinearLayout.LayoutParams(dp(140), dp(140)).apply {
 				gravity = Gravity.CENTER_HORIZONTAL
@@ -134,7 +161,6 @@ class ShareImportActivity : AppCompatActivity() {
 		}
 		root.addView(preview)
 
-		// Optional file name editor (single item only)
 		fileNameInput = EditText(this).apply {
 			hint = "File name"
 			setText(firstName ?: "")
@@ -150,7 +176,6 @@ class ShareImportActivity : AppCompatActivity() {
 			root.addView(fileNameInput)
 		}
 
-		// Category selector
 		val catLabel = TextView(this).apply {
 			text = "Category"
 			setTypeface(null, Typeface.BOLD)
@@ -169,7 +194,6 @@ class ShareImportActivity : AppCompatActivity() {
 		categorySpinner.setSelection(defaultCatIndex)
 		root.addView(categorySpinner)
 
-		// Target folder selector
 		val folderLabel = TextView(this).apply {
 			text = "Target Folder"
 			setTypeface(null, Typeface.BOLD)
@@ -192,7 +216,6 @@ class ShareImportActivity : AppCompatActivity() {
 		}
 		root.addView(newFolderButton)
 
-		// Action buttons
 		val buttonRow = LinearLayout(this).apply {
 			orientation = LinearLayout.HORIZONTAL
 			layoutParams = LinearLayout.LayoutParams(
