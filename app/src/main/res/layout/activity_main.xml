@@ -57,7 +57,7 @@
 						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
-			<!-- Update Sticker Pack -->
+			<!-- Media Library -->
 			<com.google.android.material.card.MaterialCardView style="@style/card">
 
 				<LinearLayout
@@ -135,6 +135,11 @@
 						android:onClick="reloadStickers"
 						android:text="@string/reload_sticker_pack_button"
 						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
+
+					<TextView
+						style="@style/body_text"
+						android:layout_marginTop="8dp"
+						android:text="@string/settings_backup_info" />
 
 					<com.google.android.material.progressindicator.LinearProgressIndicator
 						android:id="@+id/linearProgressIndicator"
@@ -308,17 +313,6 @@
 							android:min="2"
 							android:progress="4" />
 					</LinearLayout>
-
-					<TextView
-						style="@style/body_text"
-						android:paddingTop="@dimen/content_margin"
-						android:text="@string/settings_backup_note" />
-
-					<Button
-						style="@style/button"
-						android:onClick="restoreSettings"
-						android:text="@string/restore_settings_button"
-						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
 			<!-- Info -->
@@ -399,6 +393,8 @@
 
 					<TextView
 						style="@style/body_text"
+						android:autoLink="web"
+						android:linksClickable="true"
 						android:id="@+id/links_text"
 						android:text="@string/links_text" />
 				</LinearLayout>
@@ -416,6 +412,8 @@
 
 					<TextView
 						style="@style/body_text"
+						android:autoLink="web"
+						android:linksClickable="true"
 						android:id="@+id/versionText"
 						android:text="@string/version_text" />
 				</LinearLayout>
