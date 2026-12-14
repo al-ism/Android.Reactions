@@ -5,6 +5,12 @@ import android.content.ClipDescription
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.net.Uri
+import android.os.Build
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.core.content.FileProvider
@@ -18,9 +24,35 @@ import com.fredhappyface.ewesticker.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+private const val WA_STICKER_SIZE = 512
+private const val WA_MAX_STATIC_BYTES = 100L * 1024L
+private const val WA_MAX_ANIMATED_BYTES = 500L * 1024L
+private const val SEND_CACHE_DIR = "__compatSticker__"
+private const val SEND_CACHE_PREFIX = "send_"
+private const val SEND_CACHE_MAX = 24
+
+private val WHATSAPP_PACKAGES = setOf(
+	"com.whatsapp",
+	"com.whatsapp.w4b",
+)
+
+// Apps that flatten animated image/webp received from third-party keyboards
+private val FLATTENING_PACKAGES = setOf(
+	"org.thoughtcrime.securesms",
+	"im.molly.app",
+	"org.telegram.messenger",
+	"org.telegram.messenger.web",
+	"org.telegram.plus",
+	"org.thunderdog.challegram",
+)
 
 class StickerSender(
 	private val context: Context,
@@ -37,6 +69,9 @@ class StickerSender(
 	private val packageName = this.currentInputEditorInfo?.packageName
 	private val fileProviderAuthority = "${context.packageName}.inputcontent"
 
+	private val isWhatsApp = packageName in WHATSAPP_PACKAGES
+	private val flattensAnimatedWebp = packageName in FLATTENING_PACKAGES
+
 	init {
 		XLog.i("Connecting to $packageName which supports [${supportedMimes.joinToString(", ")}]")
 	}
@@ -47,41 +82,12 @@ class StickerSender(
 		}
 	}
 
-	private fun isAnimatedWebp(file: File): Boolean {
-		return try {
-			file.inputStream().use { input ->
-				val buf = ByteArray(512)
-				val len = input.read(buf)
-				if (len < 21) return false
-				val riff = String(buf, 0, 4, Charsets.US_ASCII)
-				val webp = String(buf, 8, 4, Charsets.US_ASCII)
-				if (riff != "RIFF" || webp != "WEBP") return false
-				val chunk = String(buf, 12, 4, Charsets.US_ASCII)
-				if (chunk == "VP8X" && (buf[20].toInt() and 0x02) != 0) {
-					return true
-				}
-				for (i in 12..(len - 4)) {
-					if (buf[i] == 'A'.code.toByte() &&
-						buf[i + 1] == 'N'.code.toByte() &&
-						buf[i + 2] == 'I'.code.toByte() &&
-						buf[i + 3] == 'M'.code.toByte()
-					) {
-						return true
-					}
-				}
-				false
-			}
-		} catch (_: Exception) {
-			false
-		}
-	}
-
 	private suspend fun createCompatSticker(file: File): File? {
 		val compatStickerName = file.hashCode().toString()
-		val compatSticker = File(internalDir, "__compatSticker__/$compatStickerName.png")
+		val compatSticker = File(internalDir, "$SEND_CACHE_DIR/$compatStickerName.png")
 
 		if (!compatSticker.exists()) {
-			XLog.i("Create a fallback png sticker '__compatSticker__/$compatStickerName.png'")
+			XLog.i("Create a fallback png sticker '$SEND_CACHE_DIR/$compatStickerName.png'")
 
 			compatSticker.parentFile?.mkdirs()
 			try {
@@ -104,11 +110,15 @@ class StickerSender(
 		}
 
 		compatCache.add(compatStickerName)?.let {
-			File(internalDir, "__compatSticker__/$it.png").delete()
+			File(internalDir, "$SEND_CACHE_DIR/$it.png").delete()
 		}
 
 		return compatSticker
 	}
+
+	// ---------------------------------------------------------------------
+	// Entry point
+	// ---------------------------------------------------------------------
 
 	fun sendSticker(file: File) {
 		val stickerType = MediaStorageManager.sniffMimeType(file)
@@ -122,23 +132,18 @@ class StickerSender(
 			return
 		}
 
-		val isAnimated = stickerType == "image/gif" ||
-			(stickerType == "image/webp" && isAnimatedWebp(file))
+		if (stickerType == "image/webp") {
+			CoroutineScope(Dispatchers.Main).launch {
+				sendWebp(file)
+			}
+			return
+		}
+
+		val isAnimated = stickerType == "image/gif"
 
 		XLog.i("Preparing ${file.name} (mime=$stickerType, animated=$isAnimated) for $packageName")
 
-		if (stickerType == "image/webp") {
-			if ("image/webp.wasticker" in supportedMimes) {
-				if (doCommitContent("image/webp.wasticker", file)) {
-					return
-				}
-			}
-			if ("image/webp" in supportedMimes || "image/*" in supportedMimes) {
-				if (doCommitContent("image/webp", file)) {
-					return
-				}
-			}
-		} else if ((stickerType in supportedMimes || ("image/*" in supportedMimes && stickerType.startsWith("image/")))
+		if ((stickerType in supportedMimes || ("image/*" in supportedMimes && stickerType.startsWith("image/")))
 			&& stickerType != "image/svg+xml"
 		) {
 			if (doCommitContent(stickerType, file)) {
@@ -146,7 +151,7 @@ class StickerSender(
 			}
 		}
 
-		// Never flatten animated GIF or animated WebP into a static PNG
+		// Never flatten animated GIF into a static PNG
 		if (isAnimated) {
 			XLog.i("Skipping static PNG fallback for animated ${file.name}; using share intent")
 			openShareSheet(stickerType, file)
@@ -158,14 +163,215 @@ class StickerSender(
 		}
 	}
 
+	// ---------------------------------------------------------------------
+	// WebP handling
+	// ---------------------------------------------------------------------
+
+	private suspend fun sendWebp(file: File) {
+		val info = withContext(Dispatchers.IO) {
+			WebpConverter.inspect(context, Uri.fromFile(file))
+		}
+		val animated = info.isAnimated
+		XLog.i(
+			"Preparing ${file.name} (webp, animated=$animated, " +
+				"${info.width}x${info.height}, ${file.length()} bytes) for $packageName",
+		)
+
+		when {
+			isWhatsApp -> sendWebpToWhatsApp(file, animated, info)
+			animated && flattensAnimatedWebp -> sendConverted(
+				file,
+				animated,
+				WebpConverter.TargetFormat.GIF,
+				"Converting to GIF...",
+			)
+			else -> sendWebpAsIs(file, animated)
+		}
+	}
+
+	private suspend fun sendWebpAsIs(file: File, animated: Boolean) {
+		if ("image/webp.wasticker" in supportedMimes) {
+			if (doCommitContent("image/webp.wasticker", file)) {
+				return
+			}
+		}
+		if ("image/webp" in supportedMimes || "image/*" in supportedMimes) {
+			if (doCommitContent("image/webp", file)) {
+				return
+			}
+		}
+		if (animated) {
+			XLog.i("Skipping static PNG fallback for animated ${file.name}; using share intent")
+			openShareSheet("image/webp", file)
+			return
+		}
+		doFallbackCommitContent("image/webp", file)
+	}
+
+	private suspend fun sendWebpToWhatsApp(file: File, animated: Boolean, info: WebpConverter.WebpInfo) {
+		val canUseStickerMime = "image/webp.wasticker" in supportedMimes
+
+		if (isWhatsAppSticker(file, animated, info)) {
+			if (canUseStickerMime && doCommitContent("image/webp.wasticker", file)) {
+				return
+			}
+			sendWebpAsIs(file, animated)
+			return
+		}
+
+		XLog.i("${file.name} does not meet WhatsApp sticker limits")
+
+		if (!animated) {
+			// Static: re-fit onto a 512x512 canvas under 100 KB so it still works as a sticker
+			val refit = withContext(Dispatchers.IO) { refitStaticWebp(file) }
+			if (refit != null && canUseStickerMime && doCommitContent("image/webp.wasticker", refit)) {
+				return
+			}
+			sendConverted(file, false, WebpConverter.TargetFormat.PNG, null)
+			return
+		}
+
+		// Animated and not sticker-compliant: cannot be re-encoded without an encoder, send as GIF
+		sendConverted(
+			file,
+			true,
+			WebpConverter.TargetFormat.GIF,
+			"Not sticker-sized. Sending as GIF...",
+		)
+	}
+
+	private fun webpSize(file: File, info: WebpConverter.WebpInfo): Pair<Int, Int> {
+		if (info.width > 0 && info.height > 0) {
+			return info.width to info.height
+		}
+		val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+		BitmapFactory.decodeFile(file.path, opts)
+		return opts.outWidth to opts.outHeight
+	}
+
+	private fun isWhatsAppSticker(file: File, animated: Boolean, info: WebpConverter.WebpInfo): Boolean {
+		val (w, h) = webpSize(file, info)
+		val maxBytes = if (animated) WA_MAX_ANIMATED_BYTES else WA_MAX_STATIC_BYTES
+		return w == WA_STICKER_SIZE && h == WA_STICKER_SIZE && file.length() <= maxBytes
+	}
+
+	private fun refitStaticWebp(file: File): File? {
+		val dest = sendCacheFile(file, "512.webp")
+		if (dest.exists() && dest.length() in 1..WA_MAX_STATIC_BYTES) {
+			return dest
+		}
+		return try {
+			val src = BitmapFactory.decodeFile(file.path) ?: return null
+			val canvasBitmap = Bitmap.createBitmap(WA_STICKER_SIZE, WA_STICKER_SIZE, Bitmap.Config.ARGB_8888)
+			val scale = min(
+				WA_STICKER_SIZE.toFloat() / src.width,
+				WA_STICKER_SIZE.toFloat() / src.height,
+			)
+			val w = (src.width * scale).roundToInt().coerceAtLeast(1)
+			val h = (src.height * scale).roundToInt().coerceAtLeast(1)
+			val left = (WA_STICKER_SIZE - w) / 2f
+			val top = (WA_STICKER_SIZE - h) / 2f
+			Canvas(canvasBitmap).drawBitmap(
+				src,
+				null,
+				RectF(left, top, left + w, top + h),
+				Paint(Paint.FILTER_BITMAP_FLAG),
+			)
+			src.recycle()
+
+			@Suppress("DEPRECATION")
+			val format = if (Build.VERSION.SDK_INT >= 30) {
+				Bitmap.CompressFormat.WEBP_LOSSY
+			} else {
+				Bitmap.CompressFormat.WEBP
+			}
+
+			var quality = 90
+			var bytes: ByteArray
+			while (true) {
+				val bos = ByteArrayOutputStream()
+				canvasBitmap.compress(format, quality, bos)
+				bytes = bos.toByteArray()
+				if (bytes.size <= WA_MAX_STATIC_BYTES || quality <= 20) break
+				quality -= 10
+			}
+			canvasBitmap.recycle()
+
+			if (bytes.size > WA_MAX_STATIC_BYTES) {
+				XLog.w("Could not fit ${file.name} under ${WA_MAX_STATIC_BYTES / 1024} KB")
+				return null
+			}
+			dest.parentFile?.mkdirs()
+			dest.writeBytes(bytes)
+			trimSendCache()
+			dest
+		} catch (e: Exception) {
+			XLog.e("Failed re-fitting ${file.name}", e)
+			null
+		}
+	}
+
+	private suspend fun sendConverted(
+		file: File,
+		animated: Boolean,
+		format: WebpConverter.TargetFormat,
+		notice: String?,
+	) {
+		val mime = if (format == WebpConverter.TargetFormat.PNG) "image/png" else "image/gif"
+		val dest = sendCacheFile(file, format.extension)
+
+		if (!(dest.exists() && dest.length() > 0L)) {
+			notice?.let { showToast(it) }
+			val ok = withContext(Dispatchers.IO) {
+				dest.parentFile?.mkdirs()
+				val result = WebpConverter.convert(context, Uri.fromFile(file), dest, format)
+				trimSendCache()
+				result.isSuccess
+			}
+			if (!ok) {
+				showToast("Conversion failed")
+				sendWebpAsIs(file, animated)
+				return
+			}
+		}
+
+		val accepted = (mime in supportedMimes || "image/*" in supportedMimes) && doCommitContent(mime, dest)
+		if (!accepted) {
+			openShareSheet(mime, dest)
+		}
+	}
+
+	private fun sendCacheFile(source: File, suffix: String): File {
+		val key = Integer.toHexString(source.name.hashCode()) + "_" +
+			source.lastModified().toString(16) + "_" +
+			source.length().toString(16)
+		return File(internalDir, "$SEND_CACHE_DIR/$SEND_CACHE_PREFIX$key.$suffix")
+	}
+
+	private fun trimSendCache() {
+		val dir = File(internalDir, SEND_CACHE_DIR)
+		val files = dir.listFiles { f -> f.isFile && f.name.startsWith(SEND_CACHE_PREFIX) } ?: return
+		if (files.size <= SEND_CACHE_MAX) return
+		files.sortedBy { it.lastModified() }
+			.take(files.size - SEND_CACHE_MAX)
+			.forEach { it.delete() }
+	}
+
+	// ---------------------------------------------------------------------
+	// Sending primitives
+	// ---------------------------------------------------------------------
+
 	private fun doCommitContent(mimeType: String, file: File): Boolean {
 		XLog.i("Sending ${file.name} ($mimeType) to ${this.packageName}")
+		val uri = try {
+			FileProvider.getUriForFile(context, fileProviderAuthority, file)
+		} catch (e: IllegalArgumentException) {
+			XLog.e("FileProvider cannot serve ${file.path}", e)
+			return false
+		}
+
 		val inputContentInfoCompat = InputContentInfoCompat(
-			FileProvider.getUriForFile(
-				context,
-				fileProviderAuthority,
-				file,
-			),
+			uri,
 			ClipDescription(file.name, arrayOf(mimeType)),
 			null,
 		)
