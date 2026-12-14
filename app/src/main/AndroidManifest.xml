@@ -24,6 +24,17 @@
 			</intent-filter>
 		</activity>
 		<activity
+			android:name="com.fredhappyface.ewesticker.MediaManagerActivity"
+			android:exported="false"
+			android:label="Media Manager"
+			android:windowSoftInputMode="adjustResize" />
+		<activity
+			android:name="com.fredhappyface.ewesticker.MediaActionActivity"
+			android:excludeFromRecents="true"
+			android:exported="false"
+			android:label="Edit Reaction"
+			android:windowSoftInputMode="adjustResize" />
+		<activity
 			android:name="com.fredhappyface.ewesticker.ShareImportActivity"
 			android:exported="true"
 			android:label="@string/share_import_title"
