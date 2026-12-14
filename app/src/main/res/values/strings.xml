@@ -16,6 +16,7 @@
 	<string name="reload_sticker_pack_button">Reload library</string>
 	<string name="manage_media_button">Manage media &amp; folders</string>
 	<string name="settings_backup_info">Settings sync to reaktions_settings.json in your root folder for backup or transfer.</string>
+	<string name="whatsapp_sticker_notice">WhatsApp audio stickers are not currently supported and are stored as standard stickers without audio.</string>
 	<string name="update_sticker_pack_info_path_lbl">Folder: </string>
 	<string name="update_sticker_pack_info_path">Not set</string>
 	<string name="update_sticker_pack_info_date_lbl">Last synced: </string>
