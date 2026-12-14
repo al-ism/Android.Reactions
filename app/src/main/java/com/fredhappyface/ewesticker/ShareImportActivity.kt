@@ -2,17 +2,23 @@ package com.fredhappyface.ewesticker
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -22,18 +28,29 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import coil.Coil
+import coil.ImageLoader
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
+import coil.decode.SvgDecoder
+import coil.decode.VideoFrameDecoder
 import coil.load
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.min
 
 class ShareImportActivity : AppCompatActivity() {
 	private var sharedUris: List<Uri> = emptyList()
 	private var selectedCategory: String = "stickers"
 	private var folderOptions: List<String> = emptyList()
+	private var previewPlayer: MediaPlayer? = null
+	private var previewSurface: Surface? = null
 
 	private lateinit var categorySpinner: Spinner
 	private lateinit var folderSpinner: Spinner
@@ -42,6 +59,19 @@ class ShareImportActivity : AppCompatActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+
+		val imageLoader = ImageLoader.Builder(this)
+			.components {
+				if (SDK_INT >= 28) {
+					add(ImageDecoderDecoder.Factory())
+				} else {
+					add(GifDecoder.Factory())
+				}
+				add(VideoFrameDecoder.Factory())
+				add(SvgDecoder.Factory())
+			}
+			.build()
+		Coil.setImageLoader(imageLoader)
 
 		sharedUris = extractSharedUris(intent)
 		if (sharedUris.isEmpty()) {
@@ -53,11 +83,22 @@ class ShareImportActivity : AppCompatActivity() {
 		MediaStorageManager.ensureCategoryDirectories(this)
 
 		val firstUri = sharedUris.first()
-		val firstMime = contentResolver.getType(firstUri) ?: intent.type
+		val sniffedMime = MediaStorageManager.sniffMimeType(this, firstUri)
+		val firstMime = sniffedMime ?: contentResolver.getType(firstUri) ?: intent.type
 		val firstName = MediaStorageManager.queryDisplayName(this, firstUri)
 		selectedCategory = Utils.defaultCategoryForMime(firstMime, firstName)
 
 		buildUi(firstUri, firstMime, firstName)
+	}
+
+	override fun onPause() {
+		super.onPause()
+		stopPreviewMedia()
+	}
+
+	override fun onDestroy() {
+		stopPreviewMedia()
+		super.onDestroy()
 	}
 
 	private fun dp(value: Int): Int {
@@ -66,18 +107,101 @@ class ShareImportActivity : AppCompatActivity() {
 
 	private fun extractSharedUris(incoming: Intent?): List<Uri> {
 		if (incoming == null) return emptyList()
-		return when (incoming.action) {
+		val results = LinkedHashSet<Uri>()
+
+		when (incoming.action) {
 			Intent.ACTION_SEND -> {
-				val single = IntentCompat.getParcelableExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)
-				if (single != null) listOf(single) else emptyList()
+				IntentCompat.getParcelableExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)?.let {
+					results.add(it)
+				}
 			}
 			Intent.ACTION_SEND_MULTIPLE -> {
-				IntentCompat.getParcelableArrayListExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)
-					?.toList()
-					?: emptyList()
+				IntentCompat.getParcelableArrayListExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)?.forEach {
+					results.add(it)
+				}
 			}
-			else -> emptyList()
 		}
+
+		// Fallback to ClipData for apps that omit or restrict EXTRA_STREAM
+		val clip = incoming.clipData
+		if (clip != null) {
+			for (i in 0 until clip.itemCount) {
+				clip.getItemAt(i).uri?.let { results.add(it) }
+			}
+		}
+
+		return results.toList()
+	}
+
+	private fun stopPreviewMedia() {
+		try {
+			previewPlayer?.let { player ->
+				if (player.isPlaying) player.stop()
+				player.release()
+			}
+		} catch (_: Exception) {
+		} finally {
+			previewPlayer = null
+		}
+		try {
+			previewSurface?.release()
+		} catch (_: Exception) {
+		} finally {
+			previewSurface = null
+		}
+	}
+
+	private fun startVideoPreview(uri: Uri, surfaceTexture: SurfaceTexture, textureView: TextureView, boxSize: Int) {
+		stopPreviewMedia()
+		try {
+			val surface = Surface(surfaceTexture)
+			previewSurface = surface
+			previewPlayer = MediaPlayer().apply {
+				setDataSource(this@ShareImportActivity, uri)
+				setSurface(surface)
+				isLooping = true
+				setOnPreparedListener { mp ->
+					val vw = mp.videoWidth
+					val vh = mp.videoHeight
+					if (vw > 0 && vh > 0) {
+						val scale = min(boxSize.toFloat() / vw, boxSize.toFloat() / vh)
+						textureView.layoutParams = FrameLayout.LayoutParams(
+							(vw * scale).toInt().coerceAtLeast(1),
+							(vh * scale).toInt().coerceAtLeast(1),
+							Gravity.CENTER,
+						)
+					}
+					mp.start()
+				}
+				setOnErrorListener { _, _, _ ->
+					stopPreviewMedia()
+					true
+				}
+				prepareAsync()
+			}
+		} catch (_: Exception) {
+			stopPreviewMedia()
+		}
+	}
+
+	private fun addBanner(parent: LinearLayout, message: String) {
+		val banner = TextView(this).apply {
+			text = message
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+			setTextColor(Color.parseColor("#E6EAF0"))
+			setPadding(dp(12), dp(10), dp(12), dp(10))
+			background = GradientDrawable().apply {
+				cornerRadius = dp(10).toFloat()
+				setColor(Color.parseColor("#333846"))
+			}
+			layoutParams = LinearLayout.LayoutParams(
+				LinearLayout.LayoutParams.MATCH_PARENT,
+				LinearLayout.LayoutParams.WRAP_CONTENT,
+			).apply {
+				bottomMargin = dp(12)
+			}
+		}
+		parent.addView(banner)
 	}
 
 	private fun buildUi(firstUri: Uri, firstMime: String?, firstName: String?) {
@@ -95,41 +219,41 @@ class ShareImportActivity : AppCompatActivity() {
 		}
 		root.addView(title)
 
+		val resolvedMime = firstMime?.lowercase() ?: Utils.getMimeTypeFromName(firstName) ?: ""
+
 		val subtitle = TextView(this).apply {
 			text = if (sharedUris.size == 1) {
-				"Importing 1 item (${firstMime ?: "media"})"
+				"Detected format: ${resolvedMime.ifBlank { "unknown" }}"
 			} else {
-				"Importing ${sharedUris.size} items"
+				"Importing ${sharedUris.size} items (${resolvedMime.ifBlank { "media" }})"
 			}
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
 			setPadding(0, dp(4), 0, dp(14))
 		}
 		root.addView(subtitle)
 
+		val fromWhatsApp = sharedUris.any { uri ->
+			uri.authority?.contains("whatsapp", ignoreCase = true) == true
+		}
+
 		val isWebpImport = sharedUris.any { uri ->
-			val mime = (contentResolver.getType(uri) ?: intent.type)?.lowercase()
+			val mime = (MediaStorageManager.sniffMimeType(this, uri) ?: contentResolver.getType(uri) ?: intent.type)?.lowercase()
 			val name = MediaStorageManager.queryDisplayName(this, uri)?.lowercase()
 			mime == "image/webp" || name?.endsWith(".webp") == true
 		}
 
 		if (isWebpImport) {
-			val webpNotice = TextView(this).apply {
-				text = getString(R.string.whatsapp_sticker_notice)
-				setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-				setTextColor(Color.parseColor("#E6EAF0"))
-				setPadding(dp(12), dp(10), dp(12), dp(10))
-				background = GradientDrawable().apply {
-					cornerRadius = dp(10).toFloat()
-					setColor(Color.parseColor("#333846"))
-				}
-				layoutParams = LinearLayout.LayoutParams(
-					LinearLayout.LayoutParams.MATCH_PARENT,
-					LinearLayout.LayoutParams.WRAP_CONTENT,
-				).apply {
-					bottomMargin = dp(14)
-				}
-			}
-			root.addView(webpNotice)
+			addBanner(root, getString(R.string.whatsapp_sticker_notice))
+		} else if (fromWhatsApp && (resolvedMime == "image/jpeg" || resolvedMime == "image/png")) {
+			addBanner(
+				root,
+				"WhatsApp shared a static image ($resolvedMime). If this was a GIF, WhatsApp stores the animated clip in Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Animated Gifs/ — share or copy it from your file manager instead.",
+			)
+		} else if (fromWhatsApp && resolvedMime.startsWith("video/")) {
+			addBanner(
+				root,
+				"WhatsApp exports GIFs as silent MP4 videos. You can save this in video/ or switch Category to gifs/ below.",
+			)
 		}
 
 		if (MediaStorageManager.getSavedTreeUri(this) == null) {
@@ -141,25 +265,58 @@ class ShareImportActivity : AppCompatActivity() {
 			root.addView(warning)
 		}
 
-		val preview = ImageView(this).apply {
-			layoutParams = LinearLayout.LayoutParams(dp(140), dp(140)).apply {
-				gravity = Gravity.CENTER_HORIZONTAL
-				bottomMargin = dp(16)
+		// Live preview (plays MP4 videos & animates GIF/WebP)
+		val boxSize = dp(170)
+		if (resolvedMime.startsWith("video/")) {
+			val frame = FrameLayout(this).apply {
+				layoutParams = LinearLayout.LayoutParams(boxSize, boxSize).apply {
+					gravity = Gravity.CENTER_HORIZONTAL
+					bottomMargin = dp(16)
+				}
+				background = GradientDrawable().apply {
+					cornerRadius = dp(10).toFloat()
+					setColor(Color.parseColor("#161A22"))
+				}
 			}
-			scaleType = ImageView.ScaleType.FIT_CENTER
-		}
-		val resolvedMime = firstMime ?: Utils.getMimeTypeFromName(firstName) ?: ""
-		if (resolvedMime.startsWith("audio/") || resolvedMime == "application/ogg") {
-			preview.setImageBitmap(
-				Utils.createAudioTileBitmap(
-					firstName?.substringBeforeLast('.') ?: "Audio",
-					dp(140),
-				),
-			)
+			val textureView = TextureView(this).apply {
+				layoutParams = FrameLayout.LayoutParams(boxSize, boxSize, Gravity.CENTER)
+				surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+					override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+						startVideoPreview(firstUri, surface, this@apply, boxSize)
+					}
+
+					override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
+
+					override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+						stopPreviewMedia()
+						return true
+					}
+
+					override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+				}
+			}
+			frame.addView(textureView)
+			root.addView(frame)
 		} else {
-			preview.load(firstUri)
+			val preview = ImageView(this).apply {
+				layoutParams = LinearLayout.LayoutParams(boxSize, boxSize).apply {
+					gravity = Gravity.CENTER_HORIZONTAL
+					bottomMargin = dp(16)
+				}
+				scaleType = ImageView.ScaleType.FIT_CENTER
+			}
+			if (resolvedMime.startsWith("audio/") || resolvedMime == "application/ogg") {
+				preview.setImageBitmap(
+					Utils.createAudioTileBitmap(
+						firstName?.substringBeforeLast('.') ?: "Audio",
+						boxSize,
+					),
+				)
+			} else {
+				preview.load(firstUri)
+			}
+			root.addView(preview)
 		}
-		root.addView(preview)
 
 		fileNameInput = EditText(this).apply {
 			hint = "File name"
@@ -251,6 +408,12 @@ class ShareImportActivity : AppCompatActivity() {
 			override fun onNothingSelected(parent: AdapterView<*>?) {}
 		}
 
+		ViewCompat.setOnApplyWindowInsetsListener(scroll) { _, insets ->
+			val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+			root.setPadding(dp(20), bars.top + dp(16), dp(20), bars.bottom + dp(24))
+			insets
+		}
+
 		reloadFolderSpinner(preferredFolder = selectedCategory)
 		setContentView(scroll)
 	}
@@ -305,6 +468,7 @@ class ShareImportActivity : AppCompatActivity() {
 			null
 		}
 
+		stopPreviewMedia()
 		saveButton.isEnabled = false
 		saveButton.text = "Saving..."
 
@@ -317,6 +481,7 @@ class ShareImportActivity : AppCompatActivity() {
 					sourceUri = uri,
 					targetFolderRelativePath = targetFolder,
 					preferredFileName = preferredName,
+					fallbackMime = intent.type,
 				)
 				if (result.isSuccess) {
 					savedCount++
