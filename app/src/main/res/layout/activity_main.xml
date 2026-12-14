@@ -136,6 +136,13 @@
 						android:text="@string/reload_sticker_pack_button"
 						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
 
+					<Button
+						android:id="@+id/manageMediaBtn"
+						style="@style/button"
+						android:onClick="openMediaManager"
+						android:text="Manage Media &amp; Folders"
+						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
+
 					<TextView
 						style="@style/body_text"
 						android:layout_marginTop="8dp"
