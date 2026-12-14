@@ -203,6 +203,10 @@ class MainActivity : AppCompatActivity() {
 		imm.showInputMethodPicker()
 	}
 
+	fun openMediaManager(ignoredView: View) {
+		startActivity(Intent(this, MediaManagerActivity::class.java))
+	}
+
 	fun chooseDir(ignoredView: View) {
 		val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
 		intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
