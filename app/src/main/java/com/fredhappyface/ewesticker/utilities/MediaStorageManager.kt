@@ -488,6 +488,54 @@ object MediaStorageManager {
 		return Result.success(targetInternal)
 	}
 
+	fun importLocalFileToFolder(
+		context: Context,
+		sourceFile: File,
+		targetFolderRelativePath: String,
+		preferredFileName: String,
+	): Result<File> {
+		val safeName = sanitizeSegment(preferredFileName).ifEmpty { sourceFile.name }
+		val internalRoot = getInternalRoot(context)
+		val targetDir = File(internalRoot, targetFolderRelativePath)
+		targetDir.mkdirs()
+
+		val finalName = resolveUniqueName(targetDir, safeName)
+		val destInternal = File(targetDir, finalName)
+
+		try {
+			sourceFile.inputStream().buffered(BUFFER_SIZE).use { inp ->
+				destInternal.outputStream().buffered(BUFFER_SIZE).use { out ->
+					inp.copyTo(out)
+				}
+			}
+		} catch (e: IOException) {
+			return Result.failure(e)
+		}
+
+		val treeUri = getSavedTreeUri(context)
+		if (treeUri != null) {
+			val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
+			if (rootDoc != null && rootDoc.canWrite()) {
+				val destDocDir = getOrCreateDocumentDir(rootDoc, targetFolderRelativePath)
+				val destDoc = destDocDir?.createFile("application/octet-stream", finalName)
+				if (destDoc != null) {
+					try {
+						context.contentResolver.openOutputStream(destDoc.uri)?.use { out ->
+							destInternal.inputStream().buffered(BUFFER_SIZE).use { inp ->
+								inp.copyTo(out)
+							}
+						}
+					} catch (e: IOException) {
+						XLog.e("Could not copy converted file to visible folder", e)
+					}
+				}
+			}
+		}
+
+		bumpLibraryVersion(context)
+		return Result.success(destInternal)
+	}
+
 	fun importUriToFolder(
 		context: Context,
 		sourceUri: Uri,
@@ -600,7 +648,6 @@ object MediaStorageManager {
 			}
 			val existingFamily = existingMime.substringBefore('/')
 			val resolvedFamily = resolvedMime.substringBefore('/')
-			// Require exact MIME match for images so animated GIF/WebP never keep a .jpg or .png extension
 			val isCompatible = existingMime == resolvedMime ||
 				(existingFamily != "image" && existingFamily == resolvedFamily)
 			if (isCompatible) {
