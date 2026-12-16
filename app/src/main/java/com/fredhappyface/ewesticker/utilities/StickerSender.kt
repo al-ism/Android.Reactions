@@ -19,6 +19,7 @@ import androidx.core.view.inputmethod.InputConnectionCompat
 import androidx.core.view.inputmethod.InputContentInfoCompat
 import coil.ImageLoader
 import coil.request.ImageRequest
+import coil.request.SuccessResult
 import com.elvishew.xlog.XLog
 import com.fredhappyface.ewesticker.R
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +36,7 @@ import kotlin.math.roundToInt
 private const val WA_STICKER_SIZE = 512
 private const val WA_MAX_STATIC_BYTES = 100L * 1024L
 private const val WA_MAX_ANIMATED_BYTES = 500L * 1024L
-private const val SEND_CACHE_DIR = "__compatSticker__"
+internal const val SEND_CACHE_DIR = "__compatSticker__"
 private const val SEND_CACHE_PREFIX = "send_"
 private const val SEND_CACHE_MAX = 24
 
@@ -63,6 +64,8 @@ class StickerSender(
 	private val compatCache: Cache,
 	private val imageLoader: ImageLoader,
 	private val isPngFallback: Boolean,
+	/** Owned by the keyboard service and cancelled with it. */
+	private val scope: CoroutineScope,
 ) {
 
 	private val supportedMimes = this.currentInputEditorInfo?.contentMimeTypes ?: emptyArray()
@@ -77,33 +80,34 @@ class StickerSender(
 	}
 
 	private fun showToast(message: String) {
-		CoroutineScope(Dispatchers.Main).launch {
+		scope.launch {
 			toaster.toast(message)
 		}
 	}
 
 	private suspend fun createCompatSticker(file: File): File? {
-		val compatStickerName = file.hashCode().toString()
+		// Path + mtime + size: a replaced or trimmed file never reuses a stale PNG.
+		val compatStickerName = Integer.toHexString(file.absolutePath.hashCode()) + "_" +
+			file.lastModified().toString(16) + "_" + file.length().toString(16)
 		val compatSticker = File(internalDir, "$SEND_CACHE_DIR/$compatStickerName.png")
 
-		if (!compatSticker.exists()) {
+		if (!compatSticker.exists() || compatSticker.length() == 0L) {
 			XLog.i("Create a fallback png sticker '$SEND_CACHE_DIR/$compatStickerName.png'")
-
 			compatSticker.parentFile?.mkdirs()
-			try {
-				val request = ImageRequest.Builder(context)
-					.data(file)
-					.target { result ->
-						val bitmap = result.toBitmap()
-						bitmap.compress(
-							Bitmap.CompressFormat.PNG,
-							90,
-							FileOutputStream(compatSticker),
-						)
-					}
-					.build()
-				imageLoader.execute(request)
-			} catch (ignore: IOException) {
+			val tmp = File(compatSticker.parentFile, "$compatStickerName.png.tmp")
+			val created = try {
+				val result = imageLoader.execute(ImageRequest.Builder(context).data(file).build())
+				val bitmap = (result as? SuccessResult)?.drawable?.toBitmap()
+				bitmap != null && withContext(Dispatchers.IO) {
+					FileOutputStream(tmp).use { bitmap.compress(Bitmap.CompressFormat.PNG, 90, it) } &&
+						tmp.renameTo(compatSticker)
+				}
+			} catch (e: IOException) {
+				XLog.e("Failed creating fallback for ${file.name}", e)
+				false
+			}
+			if (!created) {
+				tmp.delete()
 				showToast(context.getString(R.string.fallback_041))
 				return null
 			}
@@ -133,7 +137,7 @@ class StickerSender(
 		}
 
 		if (stickerType == "image/webp") {
-			CoroutineScope(Dispatchers.Main).launch {
+			scope.launch {
 				sendWebp(file)
 			}
 			return
@@ -158,7 +162,7 @@ class StickerSender(
 			return
 		}
 
-		CoroutineScope(Dispatchers.Main).launch {
+		scope.launch {
 			doFallbackCommitContent(stickerType, file)
 		}
 	}

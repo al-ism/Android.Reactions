@@ -35,15 +35,23 @@ import coil.load
 import com.elvishew.xlog.XLog
 import com.fredhappyface.ewesticker.adapter.StickerPackAdapter
 import com.fredhappyface.ewesticker.model.StickerPack
-import com.fredhappyface.ewesticker.utilities.backupPrefs
-import com.fredhappyface.ewesticker.utilities.defaultPrefs
 import com.fredhappyface.ewesticker.utilities.Cache
+import com.fredhappyface.ewesticker.utilities.MediaLibraryScanner
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.MediaTrimmer
 import com.fredhappyface.ewesticker.utilities.StickerClickListener
 import com.fredhappyface.ewesticker.utilities.StickerSender
 import com.fredhappyface.ewesticker.utilities.Toaster
 import com.fredhappyface.ewesticker.utilities.Utils
+import com.fredhappyface.ewesticker.utilities.backupPrefs
+import com.fredhappyface.ewesticker.utilities.defaultPrefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.min
@@ -69,8 +77,15 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	private var totalIconPadding = 0
 	private lateinit var toaster: Toaster
 
-	private lateinit var loadedPacks: HashMap<String, StickerPack>
+	private var loadedPacks: Map<String, StickerPack> = emptyMap()
 	private var allStickers: List<File> = listOf()
+	private var allByCategory: Map<String, List<File>> = emptyMap()
+
+	// The library scan runs off the main thread; the UI shows "loading" until it lands.
+	private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+	private var scanJob: Job? = null
+	private var scanningVersion = -1L
+	private var libraryLoaded = false
 	private var activeCategory = "stickers"
 	private var activePack = ""
 	private var loadedLibraryVersion = -1L
@@ -129,10 +144,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				).toInt()
 		this.toaster = Toaster(baseContext)
 
-		loadPacksRecursively()
-		this.loadedLibraryVersion = MediaStorageManager.getLibraryVersion(this)
-
-		XLog.i("Loaded all packs: [${this.loadedPacks.keys.joinToString(", ")}]")
+		reloadLibrary()
 		this.activeCategory = this.sharedPreferences.getString("activeCategory", "stickers") ?: "stickers"
 		this.activePack = this.sharedPreferences.getString("activePack", "").toString()
 		this.sharedPreferences.getString("recentCache", "")?.let {
@@ -148,33 +160,31 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		return (dp * resources.displayMetrics.density).toInt()
 	}
 
-	private fun loadPacksRecursively() {
-		this.loadedPacks = HashMap()
-		val collected = mutableListOf<File>()
-		if (!this.internalDir.exists()) {
-			this.allStickers = emptyList()
-			return
-		}
-
-		this.internalDir.walkTopDown().forEach { dir ->
-			if (dir.isDirectory && dir != this.internalDir && !dir.absolutePath.contains("__compatSticker__")) {
-				val relPath = MediaStorageManager.getRelativePath(this.internalDir, dir)
-				val pack = StickerPack(dir, relPath)
-				if (pack.stickerList.isNotEmpty()) {
-					this.loadedPacks[relPath] = pack
-					collected.addAll(pack.stickerList)
-				}
+	/** Scans the library on a background thread, then swaps the snapshot in on the main thread. */
+	private fun reloadLibrary() {
+		val version = MediaStorageManager.getLibraryVersion(this)
+		scanningVersion = version
+		scanJob?.cancel()
+		scanJob = serviceScope.launch {
+			val snapshot = withContext(Dispatchers.IO) {
+				MediaLibraryScanner.scan(internalDir, this@ImageKeyboard::categoryOfPack)
+			}
+			loadedPacks = snapshot.packs
+			allStickers = snapshot.allFiles
+			allByCategory = snapshot.allByCategory
+			loadedLibraryVersion = version
+			libraryLoaded = true
+			XLog.i("Loaded all packs: [${loadedPacks.keys.joinToString(", ")}]")
+			if (this@ImageKeyboard::packsList.isInitialized) {
+				createTopCategoryBar()
 			}
 		}
-		this.allStickers = collected
 	}
 
 	private fun refreshIfLibraryChanged() {
 		val currentVersion = MediaStorageManager.getLibraryVersion(this)
-		if (currentVersion != this.loadedLibraryVersion && this::packsList.isInitialized) {
-			this.loadedLibraryVersion = currentVersion
-			loadPacksRecursively()
-			createTopCategoryBar()
+		if (currentVersion != loadedLibraryVersion && currentVersion != scanningVersion) {
+			reloadLibrary()
 		}
 	}
 
@@ -275,6 +285,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			this.compatCache,
 			this.imageLoader,
 			this.isPngFallback,
+			this.serviceScope,
 		)
 	}
 
@@ -304,6 +315,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	}
 
 	override fun onDestroy() {
+		serviceScope.cancel()
 		stopPreviewMedia()
 		super.onDestroy()
 	}
@@ -492,6 +504,12 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			return
 		}
 
+		if (!libraryLoaded) {
+			// Keep the saved category/pack untouched until the scan finishes.
+			showEmptyState(getString(R.string.library_loading))
+			return
+		}
+
 		val initialCategory = when {
 			activeCategory in categories && getPacksForCategory(activeCategory).isNotEmpty() -> activeCategory
 			else -> categories.firstOrNull { getPacksForCategory(it).isNotEmpty() } ?: categories.first()
@@ -582,11 +600,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				this.recentCache.toFiles().filter { it.exists() }.reversed().toTypedArray()
 			}
 			packName.startsWith(ALL_PREFIX) -> {
-				val cat = packName.removePrefix(ALL_PREFIX)
-				getPacksForCategory(cat)
-					.flatMap { loadedPacks[it]?.stickerList?.toList() ?: emptyList() }
-					.sortedBy { it.name.lowercase() }
-					.toTypedArray()
+				allByCategory[packName.removePrefix(ALL_PREFIX)]?.toTypedArray() ?: emptyArray()
 			}
 			else -> {
 				loadedPacks[packName]?.stickerList ?: emptyArray()

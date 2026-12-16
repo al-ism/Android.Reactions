@@ -7,6 +7,7 @@
 	<string name="media_manager_title">Media Manager</string>
 	<string name="edit_reaction_title">Edit Reaction</string>
 	<string name="trim_media_title">Trim Media</string>
+	<string name="library_loading">Loading library…</string>
 	<string name="close_sticker_preview">Tap to close</string>
 
 	<!-- Keyboard -->

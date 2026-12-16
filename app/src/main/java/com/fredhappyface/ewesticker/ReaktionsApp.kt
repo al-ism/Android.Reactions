@@ -8,6 +8,7 @@ import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.decode.SvgDecoder
 import coil.decode.VideoFrameDecoder
+import coil.memory.MemoryCache
 import com.elvishew.xlog.LogConfiguration
 import com.elvishew.xlog.LogLevel
 import com.elvishew.xlog.XLog
@@ -31,7 +32,10 @@ class ReaktionsApp : Application(), ImageLoaderFactory {
 		XLog.init(config, AndroidPrinter(true), filePrinter)
 	}
 
+	// The keyboard shares RAM with whatever app is on screen, so keep the bitmap cache modest.
 	override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+		.memoryCache { MemoryCache.Builder(this).maxSizePercent(0.10).build() }
+		.crossfade(false)
 		.components {
 			if (SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) else add(GifDecoder.Factory())
 			add(VideoFrameDecoder.Factory())

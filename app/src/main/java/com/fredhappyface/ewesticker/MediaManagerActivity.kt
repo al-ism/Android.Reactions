@@ -38,6 +38,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
+import coil.request.repeatCount
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.MediaTrimmer
 import com.fredhappyface.ewesticker.utilities.Utils
@@ -941,7 +942,7 @@ class MediaManagerActivity : AppCompatActivity() {
 					Utils.createAudioTileBitmap(file.nameWithoutExtension, thumbSizePx),
 				)
 			} else {
-				holder.image.load(file)
+				holder.image.load(file) { repeatCount(0) }
 			}
 
 			holder.root.setOnClickListener {

@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
+import coil.request.repeatCount
 import com.fredhappyface.ewesticker.R
 import com.fredhappyface.ewesticker.utilities.StickerClickListener
 import com.fredhappyface.ewesticker.utilities.Utils
@@ -39,7 +40,8 @@ class StickerPackAdapter(
 				Utils.createAudioTileBitmap(stickerFile.nameWithoutExtension, iconSize),
 			)
 		} else {
-			holder.stickerThumbnail.load(stickerFile)
+			// Grid tiles play an animation once, then rest (saves CPU/battery in a keyboard).
+			holder.stickerThumbnail.load(stickerFile) { repeatCount(0) }
 		}
 
 		holder.stickerThumbnail.tag = stickerFile

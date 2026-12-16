@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.util.LruCache
 import android.webkit.MimeTypeMap
 import java.io.File
 import kotlin.math.max
@@ -148,7 +149,20 @@ object Utils {
 		return if (idx >= 0) idx else CATEGORIES.size
 	}
 
+	// Audio tiles are redrawn on every RecyclerView bind otherwise. Bounded by bytes, not count.
+	private val audioTileCache = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+		override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+	}
+
 	fun createAudioTileBitmap(title: String, sizePx: Int): Bitmap {
+		val key = "$sizePx|$title"
+		synchronized(audioTileCache) { audioTileCache.get(key) }?.let { return it }
+		val bitmap = renderAudioTile(title, sizePx)
+		synchronized(audioTileCache) { audioTileCache.put(key, bitmap) }
+		return bitmap
+	}
+
+	private fun renderAudioTile(title: String, sizePx: Int): Bitmap {
 		val safeSize = max(sizePx, 96)
 		val bitmap = Bitmap.createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
 		val canvas = Canvas(bitmap)
