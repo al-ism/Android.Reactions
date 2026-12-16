@@ -8,7 +8,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.net.Uri
-import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
@@ -37,12 +36,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import coil.Coil
-import coil.ImageLoader
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
-import coil.decode.SvgDecoder
-import coil.decode.VideoFrameDecoder
 import coil.dispose
 import coil.load
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
@@ -84,19 +77,6 @@ class MediaManagerActivity : AppCompatActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-
-		val imageLoader = ImageLoader.Builder(this)
-			.components {
-				if (SDK_INT >= 28) {
-					add(ImageDecoderDecoder.Factory())
-				} else {
-					add(GifDecoder.Factory())
-				}
-				add(VideoFrameDecoder.Factory())
-				add(SvgDecoder.Factory())
-			}
-			.build()
-		Coil.setImageLoader(imageLoader)
 
 		internalRoot = MediaStorageManager.getInternalRoot(this)
 		MediaStorageManager.ensureCategoryDirectories(this)
@@ -337,16 +317,6 @@ class MediaManagerActivity : AppCompatActivity() {
 		return if (top in Utils.CATEGORIES) top else MANAGER_OTHER_CATEGORY
 	}
 
-	private fun categoryDisplayName(category: String): String {
-		return when (category) {
-			"stickers" -> "Stickers"
-			"audio" -> "Audio"
-			"gifs" -> "GIFs"
-			"video" -> "Video"
-			else -> "Other"
-		}
-	}
-
 	private fun folderDisplayName(folderPath: String, category: String): String {
 		if (folderPath.startsWith(MANAGER_ALL_PREFIX)) return "All"
 		if (folderPath.equals(category, ignoreCase = true)) return "Main"
@@ -436,7 +406,7 @@ class MediaManagerActivity : AppCompatActivity() {
 		categoryRow.removeAllViews()
 		for (cat in categories) {
 			val total = foldersForCategory(cat).sumOf { filesInFolder(it).size }
-			val label = "${categoryDisplayName(cat)} ($total)"
+			val label = "${Utils.categoryDisplayName(cat)} ($total)"
 			val pill = createPill(label, selected = (cat == activeCategory), isCategory = true) {
 				activeCategory = cat
 				activeFolder = foldersForCategory(cat).firstOrNull() ?: cat

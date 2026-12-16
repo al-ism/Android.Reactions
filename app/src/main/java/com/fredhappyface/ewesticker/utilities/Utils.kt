@@ -124,8 +124,6 @@ object Utils {
 
 	fun isVideo(file: File): Boolean = getMimeType(file)?.startsWith("video/") == true
 
-	fun isGif(file: File): Boolean = getMimeType(file) == "image/gif"
-
 	fun defaultCategoryForMime(mimeType: String?, fileName: String? = null): String {
 		val resolved = mimeType?.lowercase() ?: getMimeTypeFromName(fileName) ?: ""
 		return when {
@@ -134,6 +132,14 @@ object Utils {
 			resolved == "image/gif" -> "gifs"
 			else -> "stickers"
 		}
+	}
+
+	fun categoryDisplayName(category: String): String = when (category) {
+		"stickers" -> "Stickers"
+		"audio" -> "Audio"
+		"gifs" -> "GIFs"
+		"video" -> "Video"
+		else -> "Other"
 	}
 
 	fun categoryOrder(relativePath: String): Int {
@@ -203,50 +209,6 @@ object Utils {
 		val maxChars = 11
 		val display = if (cleanLabel.length > maxChars) cleanLabel.take(maxChars - 1) + "…" else cleanLabel
 		canvas.drawText(display, s / 2f, s * 0.84f, textPaint)
-
-		return bitmap
-	}
-
-	fun createFolderTabBitmap(folderName: String, category: String, sizePx: Int): Bitmap {
-		val safeSize = max(sizePx, 72)
-		val bitmap = Bitmap.createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
-		val canvas = Canvas(bitmap)
-		val s = safeSize.toFloat()
-
-		val badgeColor = when (category.lowercase()) {
-			"audio" -> Color.parseColor("#0277BD")
-			"video" -> Color.parseColor("#6A1B9A")
-			"gifs" -> Color.parseColor("#2E7D32")
-			else -> Color.parseColor("#455A64")
-		}
-		val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-			color = badgeColor
-			style = Paint.Style.FILL
-		}
-		val pad = s * 0.08f
-		canvas.drawRoundRect(RectF(pad, pad, s - pad, s - pad), s * 0.2f, s * 0.2f, bgPaint)
-
-		val catPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-			color = Color.parseColor("#CCFFFFFF")
-			textAlign = Paint.Align.CENTER
-			textSize = max(9f, s * 0.16f)
-			typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-		}
-		val tag = when (category.lowercase()) {
-			"audio" -> "AUD"
-			"video" -> "VID"
-			"gifs" -> "GIF"
-			else -> "STK"
-		}
-		canvas.drawText(tag, s / 2f, s * 0.44f, catPaint)
-
-		val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-			color = Color.WHITE
-			textAlign = Paint.Align.CENTER
-			textSize = max(10f, s * 0.17f)
-		}
-		val shortName = if (folderName.length > 7) folderName.take(6) + "…" else folderName
-		canvas.drawText(shortName, s / 2f, s * 0.74f, namePaint)
 
 		return bitmap
 	}

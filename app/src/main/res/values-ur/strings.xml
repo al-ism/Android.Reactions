@@ -11,7 +11,6 @@
 	<string name="update_sticker_pack_heading">اپ ڈیٹ اسٹکر پیک</string>
     <string name="update_sticker_pack_button">اسٹکر سورس ڈائریکٹری منتخب کریں</string>
     <string name="reload_sticker_pack_button">اسٹکر دوبارہ لوڈ کریں</string>
-    <string name="update_sticker_pack_info">موجودہ لوڈ شدہ اسٹکر پیک کی معلومات:</string>
     <string name="update_sticker_pack_info_path_lbl">- راہ:</string>
     <string name="update_sticker_pack_info_path">مقرر نہیں</string>
     <string name="update_sticker_pack_info_date_lbl">- تاریخ:</string>
@@ -28,20 +27,11 @@
     <string name="options_icons_per_x_lbl">"قطاروں کی تعداد: "</string>
     <string name="options_icon_size_status_lbl">"آئکن سائز: "</string>
     <!-- معلومات -->
-	<string name="info_heading">معلومات</string>
-    <string name="info_text">EweSticker ایک اینڈروئیڈ اسٹکر کی بورڈ ایپلیکیشن ہے، خصوصاً تصدیق شدہ میسیجنگ ایپس میں مختلف انوکھے اختیارات کے ساتھ اپنے کسٹم اسٹکر شیئر کرنے کے لئے ڈیزائن کی گئی ہے۔ یہ پروجیکٹ uSticker پروجیکٹ سے انسپائریشن حاصل کرتا ہے اور وووسٹکر مخزن کا فورک ہے۔</string>
     <!-- خصوصیات -->
-	<string name="features_heading">خصوصیات</string>
-    <string name="features_text">EweSticker اینڈروئیڈ ایپ آپ کے میسیجنگ تجربے کو بہتر بنانے کیلئے مندرجہ ذیل کی کلیدی خصوصیات پیش کرتا ہے:\n\n- **کسٹم اسٹکر کی وسیع رینج کی حمایت**: EweSticker مختلف اقسام کے اسٹکر فارمیٹ کی حمایت فراہم کرتا ہے، جس سے یہ یقینی بنایا جاتا ہے کہ صارفین مختلف طریقوں سے اپنی تخلیقیت کا اشتراک کر سکتے ہیں۔ حمایت شدہ فارمیٹس میں شامل ہیں: image/gif، image/png، image/webp، image/jpeg، image/heif، video/3gpp، video/mp4، video/x-matroska، اور video/webm۔\n\n- **بے لکیر اسٹکر شیئر کرنا**: کسٹم میڈیا شیئر کرنے کے میسجنگ ایپس میں آسانی سے اسٹکر بھیجیں۔\n\n- **اختیاری اسکرولنگ**: اپنے اسٹکر کی کلیکشن میں گھومنے کے لئے عمودی یا افقی اسکرولنگ کا استعمال کریں۔\n\n- **دکھائیں اختیارات**: قطاروں کی تعداد اور اسٹکر پیش نظارہ کا سائز ترتیب دیں، دیکھنے کے تجربے کو اپنی مرضی کے مطابق اور آلہ کے اسکرین کے ابعاد پر مطابقت دیں۔\n\n- **اپنی اسٹکر لائبریری تلاش کریں**: اسٹکرز کو فائل کے نام سے تلاش کرنے کے لئے qwerty کی بورڈ کا استعمال کریں۔\n\n- **نظامی تھیم کے ساتھ انسلاکشن**: EweSticker نظامی تھیم کے ساتھ بلا جھجھک انسلاکشن فراہم کرتا ہے، جس سے یہ یقینی بنایا جاتا ہے کہ ایپ کی شکل آپ کے آلہ کے ڈیزائن کے چناؤ کے ساتھ مطابقت رکھتی ہو۔\n\n- **لمبے دباؤ پر اسٹکر پیش نظارہ**: اسٹکر کا انتخاب آسان بنانے کے لئے، آپ اسٹکر پر لمبا دباؤ لگا کر پیش نظارہ دیکھ سکتے ہیں، تاکہ آپ فوراً فیصلہ کر سکیں کہ کون سا اسٹکر بغیر اسٹکر کی کلیکشن کو الگ سے کھولے پہ بھیجیں۔\n\nEweSticker صارفین کو کئی مختلف ترتیبات کی وسیع تعداد کی حمایت، مختلف فارمیٹ کی حمایت، اور میسیجنگ ایپس کے ساتھ انٹیگریشن فراہم کرتا ہے۔ چاہے صارفین استاتیک تصاویر، اینیمیٹڈ GIFs، یا چھوٹے ویڈیوز کو شیئر کر رہے ہیں، یہ ایپ کسٹم اسٹکرز کا استعمال کرکے اپنے ارادے کو اظہار کرنے کے ایک دلچسپ اور اظہاری طریقے فراہم کرنے کا مقصد رکھتا ہے۔</string>
     <!-- استعمال کرنے کا طریقہ -->
-	<string name="how_to_use_heading">استعمال کرنے کا طریقہ</string>
-    <string name="how_to_use_text">اسٹکرز کو شامل کرنے والی ڈائریکٹری کو منتخب کریں اور انہیں اپنے پسندیدہ ایپس میں بھیجیں!</string>
     <!-- لائسنس -->
-	<string name="license_heading">MIT لائسنس</string>
     <string name="license_text">کاپی رائٹ © فریڈ ہیپی فیس\nکاپی رائٹ © رینڈی چو</string>
     <!-- لنکس -->
-	<string name="links_heading">لنکس</string>
-    <string name="links_text">- EweSticker کا سورس کوڈ https://github.com/FredHappyface/Android.EweSticker پر دستیاب ہے۔\n\n- ٹیوٹوریلز آپ کو استعمال کرنے کے لئے ایک سلسلہ کاروائیوں کے ذریعے لے جاتے ہیں۔ اگر آپ نئے ہیں تو یہاں سے شروع کریں: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/tutorials\n\n- مدد گائیڈ عمدہ آغاز فراہم کرتا ہے اور آپ کی سامنے آنے والی عام مسائل کی مختصر جائزہ دیتا ہے: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/help\n\n- MIT لائسنس\n(مزید معلومات کے لئے لائسنس دیکھیں https://github.com/FredHappyface/Android.EweSticker/blob/main/LICENSE.md )</string>
     <string name="pref_000">ترتیبات تبدیل ہوگئی ہیں. ترتیبات کو اطلاق کرنے کے لئے کی بورڈ دوبارہ لوڈ کریں</string>
     <string name="imported_010">شروع کریں منتقلی. اس میں کچھ وقت لگ سکتا ہے!</string>
     <string name="imported_020">%1$d اسٹکر منتقل کر لئے گئے ہیں. نئے اسٹکرز دکھانے کے لئے کی بورڈ دوبارہ لوڈ کریں</string>

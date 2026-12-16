@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
-import androidx.preference.PreferenceManager
 import com.elvishew.xlog.XLog
 import org.json.JSONObject
 import java.io.File
@@ -13,12 +12,11 @@ import java.io.IOException
 object MediaStorageManager {
 	private const val BUFFER_SIZE = 64 * 1024
 	const val SETTINGS_FILE_NAME = "reaktions_settings.json"
-	private const val BACKUP_PREFS_NAME = "backup_prefs"
 
 	fun getInternalRoot(context: Context): File = File(context.filesDir, "stickers")
 
 	fun getSavedTreeUri(context: Context): Uri? {
-		val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+		val prefs = defaultPrefs(context)
 		val raw = prefs.getString("stickerDirPath", null) ?: return null
 		return try {
 			Uri.parse(raw)
@@ -28,7 +26,7 @@ object MediaStorageManager {
 	}
 
 	fun bumpLibraryVersion(context: Context) {
-		val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+		val prefs = defaultPrefs(context)
 		prefs.edit()
 			.putLong("libraryVersion", System.currentTimeMillis())
 			.putInt("numStickersImported", countInternalMediaFiles(context))
@@ -36,7 +34,7 @@ object MediaStorageManager {
 	}
 
 	fun getLibraryVersion(context: Context): Long {
-		val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+		val prefs = defaultPrefs(context)
 		return prefs.getLong("libraryVersion", 0L)
 	}
 
@@ -147,7 +145,7 @@ object MediaStorageManager {
 		val rootDoc = DocumentFile.fromTreeUri(context, rootTreeUri) ?: return false
 		if (!rootDoc.canWrite()) return false
 
-		val prefs = context.getSharedPreferences(BACKUP_PREFS_NAME, Context.MODE_PRIVATE)
+		val prefs = backupPrefs(context)
 		val json = JSONObject().apply {
 			put("version", 1)
 			put("showBackButton", prefs.getBoolean("showBackButton", true))
@@ -191,7 +189,7 @@ object MediaStorageManager {
 				it.readText()
 			} ?: return false
 			val json = JSONObject(raw)
-			val editor = context.getSharedPreferences(BACKUP_PREFS_NAME, Context.MODE_PRIVATE).edit()
+			val editor = backupPrefs(context).edit()
 			if (json.has("showBackButton")) editor.putBoolean("showBackButton", json.getBoolean("showBackButton"))
 			if (json.has("showSearchButton")) editor.putBoolean("showSearchButton", json.getBoolean("showSearchButton"))
 			if (json.has("vibrate")) editor.putBoolean("vibrate", json.getBoolean("vibrate"))

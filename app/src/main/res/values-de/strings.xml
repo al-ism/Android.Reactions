@@ -11,7 +11,6 @@
 	<string name="update_sticker_pack_heading">Sticker-Pack aktualisieren</string>
     <string name="update_sticker_pack_button">Sticker-Quellverzeichnis auswählen</string>
     <string name="reload_sticker_pack_button">Sticker neu laden</string>
-    <string name="update_sticker_pack_info">Aktuelle Informationen zu geladenen Sticker-Packs:</string>
     <string name="update_sticker_pack_info_path_lbl">- Pfad:</string>
     <string name="update_sticker_pack_info_path">Nicht festgelegt</string>
     <string name="update_sticker_pack_info_date_lbl">- Datum:</string>
@@ -28,22 +27,12 @@
     <string name="options_icons_per_x_lbl">"Anzahl der Reihen: "</string>
     <string name="options_icon_size_status_lbl">"Symbolgröße: "</string>
     <!-- Informationen -->
-	<string name="info_heading">Informationen</string>
-    <string name="info_text">EweSticker ist eine Android-Sticker-Tastaturanwendung, die speziell entwickelt wurde, um eine vielfältige Auswahl an individuellen Stickern in unterstützten Messaging-Apps zu teilen. Dieses Projekt wurde von dem uSticker-Projekt inspiriert und ist ein Fork des woosticker-Repositorys.</string>
     <!-- Eigenschaften -->
-	<string name="features_heading">Eigenschaften</string>
-    <string name="features_text">Die EweSticker Android-App bietet folgende Hauptfunktionen, um deine Messaging-Erfahrung zu verbessern:\n\n- **Breite Palette von unterstützten individuellen Stickern**: EweSticker unterstützt eine vielfältige Auswahl von Sticker-Formaten, sodass Nutzer ihre Kreativität auf verschiedene Arten teilen können. Unterstützte Formate umfassen Bild/GIF, Bild/PNG, Bild/WEBP, Bild/JPEG, Bild/HEIF, Video/3GPP, Video/MP4, Video/X-Matroska und Video/WEBM.\n\n- **Nahtloses Teilen von Stickern**: Senden Sie ganz einfach Sticker innerhalb von Messaging-Apps, die benutzerdefiniertes Mediasharing unterstützen, wobei Bild/png als Alternative verwendet wird.\n\n- **Anpassbares Scrollen**: Verwenden Sie entweder vertikales oder horizontales Scrollen, um durch Ihre Stickersammlung zu navigieren.\n\n- **Anzeigeoptionen**: Passen Sie die Anzahl der Zeilen und die Größe der Sticker-Vorschau an, um das Anzeigeerlebnis Ihren Vorlieben und den Bildschirmabmessungen Ihres Geräts anzupassen.\n\n- **Durchsuchen Ihrer Stickersammlung**: Verwenden Sie eine QWERTZ-Tastatur, um Sticker nach Dateinamen zu durchsuchen und die Entdeckung zu erleichtern.\n\n- **Integration mit dem Systemdesign**: EweSticker integriert sich nahtlos in das Designs des Systems, sodass das Erscheinungsbild der App Ihren systemweiten Designentscheidungen entspricht.\n\n- **Sticker-Vorschau bei langem Drücken**: Um die Sticker-Auswahl zu erleichtern, können Sie lange auf einen Sticker drücken, um eine Vorschau anzuzeigen, die Ihnen hilft, schnell zu entscheiden, welchen Sticker Sie teilen möchten, ohne die Stickersammlung separat öffnen zu müssen.\n\nEweSticker bietet eine breite Palette an Anpassungsoptionen, vielfältige Formatunterstützung und Integration mit Messaging-Apps. Ob Nutzer statische Bilder, animierte GIFs oder sogar kurze Videos teilen, die App zielt darauf ab, eine ansprechende und ausdrucksstarke Art der Kommunikation mit individuellen Stickern zu bieten.</string>
     <!-- Anwendungshinweise -->
-	<string name="how_to_use_heading">Anwendungshinweise</string>
-    <string name="how_to_use_text">Wähle ein Verzeichnis mit Stickern aus und sende sie in deinen Lieblings-Apps!</string>
     <!-- Lizenz -->
-	<string name="license_heading">MIT Lizenz</string>
     <string name="license_text">Copyright © FredHappyface\nCopyright © Randy Zhou</string>
     <!-- Links -->
-	<string name="links_heading">Links</string>
-    <string name="links_text">- Der Quellcode für EweSticker ist verfügbar unter https://github.com/FredHappyface/Android.EweSticker\n\n- Die Tutorials führen dich schrittweise durch eine Reihe von Schritten, um die Software zu verwenden. Starte hier, wenn du neu bist: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/tutorials\n\n- Der Hilfsleitfaden bietet einen Ausgangspunkt und erläutert häufig auftretende Probleme, die auftreten können: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/help\n\n- MIT Lizenz\n(Siehe die Lizenz für weitere Informationen https://github.com/FredHappyface/Android.EweSticker/blob/main/LICENSE.md )</string>
     <!-- Interaktive Nachrichten -->
-    <string name="version_heading">Details zum Artikel</string>
     <string name="pref_000">Einstellungen geändert. Lade die Tastatur neu, damit die Einstellungen wirksam werden</string>
     <string name="imported_010">Import wird gestartet. Dies könnte einige Zeit dauern!</string>
     <string name="imported_020">%1$d Sticker importiert. Lade die Tastatur neu, um neue Sticker anzuzeigen</string>
@@ -56,7 +45,6 @@
     <string name="imported_031">E031: Mehr als %1$d Aufkleber insgesamt gefunden</string>
     <string name="imported_033">E033: Nicht unterstütztes Format gefunden (%1$s, Datei: %2$s/%3$s)</string>
     <string name="version_text" translatable="false">(debug)</string>
-    <string name="logs_heading">Logs</string>
     <string name="logs_button">Log-Datei herunterladen</string>
     <string name="options_png_fallback">Aktivieren Sie PNG Sticker Fallback, wenn Aufkleberformat nicht unterstützt wird</string>
 </resources>

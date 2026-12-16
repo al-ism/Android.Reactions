@@ -18,12 +18,12 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import com.elvishew.xlog.XLog
+import com.fredhappyface.ewesticker.utilities.backupPrefs
+import com.fredhappyface.ewesticker.utilities.defaultPrefs
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.StickerImporter
 import com.fredhappyface.ewesticker.utilities.Toaster
-import com.fredhappyface.ewesticker.utilities.startLogger
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,14 +45,12 @@ class MainActivity : AppCompatActivity() {
 		super.onCreate(savedInstanceState)
 		setContentView(R.layout.activity_main)
 
-		startLogger(filesDir)
-
 		XLog.i("=".repeat(80))
 		XLog.i("Loaded $packageName:$localClassName")
 
-		this.sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this)
+		this.sharedPreferences = defaultPrefs(this)
 		this.backupSharedPreferences =
-			this.getSharedPreferences("backup_prefs", Context.MODE_PRIVATE)
+			backupPrefs(this)
 
 		this.contextView = findViewById(R.id.activityMainRoot)
 		this.toaster = Toaster(baseContext)

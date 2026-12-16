@@ -1,0 +1,41 @@
+package com.fredhappyface.ewesticker
+
+import android.app.Application
+import android.os.Build.VERSION.SDK_INT
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
+import coil.decode.SvgDecoder
+import coil.decode.VideoFrameDecoder
+import com.elvishew.xlog.LogConfiguration
+import com.elvishew.xlog.LogLevel
+import com.elvishew.xlog.XLog
+import com.elvishew.xlog.printer.AndroidPrinter
+import com.elvishew.xlog.printer.file.FilePrinter
+import com.elvishew.xlog.printer.file.naming.DateFileNameGenerator
+import java.io.File
+
+/**
+ * Process-wide setup. Runs before any activity or the keyboard service, so logging and image
+ * decoding are always initialised (including when the process starts from a share intent).
+ */
+class ReaktionsApp : Application(), ImageLoaderFactory {
+
+	override fun onCreate() {
+		super.onCreate()
+		val config = LogConfiguration.Builder().logLevel(LogLevel.ALL).tag("Reaktions").build()
+		val filePrinter = FilePrinter.Builder(File(filesDir, "logs").path)
+			.fileNameGenerator(DateFileNameGenerator())
+			.build()
+		XLog.init(config, AndroidPrinter(true), filePrinter)
+	}
+
+	override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+		.components {
+			if (SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) else add(GifDecoder.Factory())
+			add(VideoFrameDecoder.Factory())
+			add(SvgDecoder.Factory())
+		}
+		.build()
+}

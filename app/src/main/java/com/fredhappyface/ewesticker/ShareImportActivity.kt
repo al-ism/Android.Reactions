@@ -7,7 +7,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.net.Uri
-import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -31,12 +30,6 @@ import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import coil.Coil
-import coil.ImageLoader
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
-import coil.decode.SvgDecoder
-import coil.decode.VideoFrameDecoder
 import coil.load
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.Utils
@@ -68,19 +61,6 @@ class ShareImportActivity : AppCompatActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-
-		val imageLoader = ImageLoader.Builder(this)
-			.components {
-				if (SDK_INT >= 28) {
-					add(ImageDecoderDecoder.Factory())
-				} else {
-					add(GifDecoder.Factory())
-				}
-				add(VideoFrameDecoder.Factory())
-				add(SvgDecoder.Factory())
-			}
-			.build()
-		Coil.setImageLoader(imageLoader)
 
 		sharedUris = extractSharedUris(intent)
 		if (sharedUris.isEmpty()) {

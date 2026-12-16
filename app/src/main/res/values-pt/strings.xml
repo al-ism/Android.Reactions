@@ -10,7 +10,6 @@
 	<string name="update_sticker_pack_heading">Atualizar Pacote de Adesivos</string>
     <string name="update_sticker_pack_button">Escolher diretório de origem dos adesivos</string>
     <string name="reload_sticker_pack_button">Recarregar adesivos</string>
-    <string name="update_sticker_pack_info">Informações atuais dos pacotes de adesivos carregados:</string>
     <string name="update_sticker_pack_info_path_lbl">- Diretório:</string>
     <string name="update_sticker_pack_info_path">Não definido</string>
     <string name="update_sticker_pack_info_date_lbl">- Data:</string>
@@ -27,22 +26,12 @@
     <string name="options_icons_per_x_lbl">"Número de Linhas: "</string>
     <string name="options_icon_size_status_lbl">"Tamanho do ícone: "</string>
     <!-- Informações -->
-	<string name="info_heading">Informações</string>
-    <string name="info_text">O EweSticker é um aplicativo de teclado de adesivos para Android, projetado especificamente para compartilhar uma grande variedade de adesivos personalizados em aplicativos de mensagens suportados. Este projeto se inspira no projeto uSticker e é um fork do repositório woosticker.</string>
     <!-- Recursos -->
-	<string name="features_heading">Recursos</string>
-    <string name="features_text">O aplicativo Android EweSticker oferece os seguintes recursos principais para aprimorar sua experiência de mensagens:\n\n- **Ampla Gama de Adesivos Personalizados Suportados**: O EweSticker suporta uma variedade de formatos de adesivos, garantindo que os usuários possam compartilhar sua criatividade de várias maneiras. Os formatos suportados incluem image/gif, image/png, image/webp, image/jpeg, image/heif, video/3gpp, video/mp4, video/x-matroska e video/webm.\n\n- **Compartilhamento de Adesivos Sem Costura**: Envie facilmente adesivos dentro de aplicativos de mensagens que suportam compartilhamento de mídia personalizada usando image/png como alternativa.\n\n- **Rolagem Personalizável**: Use a rolagem vertical ou horizontal para navegar pela sua coleção de adesivos.\n\n- **Opções de Exibição**: ajuste o número de linhas e o tamanho da visualização do adesivo, adaptando a experiência de visualização às suas preferências e dimensões da tela do dispositivo.\n\n- **Pesquise sua Biblioteca de Adesivos**: Use um teclado qwerty para pesquisar adesivos pelo nome do arquivo para facilitar a descoberta.\n\n- **Integração com o Tema do Sistema**: O EweSticker se integra perfeitamente ao tema do sistema, garantindo que a aparência do aplicativo esteja alinhada com as escolhas de design em todo o dispositivo.\n\n- **Pré-visualização de Adesivo com Toque Longo**: Para facilitar a seleção de adesivos, você pode tocar e segurar em um adesivo para revelar uma pré-visualização e ajudá-lo a decidir rapidamente qual adesivo compartilhar, sem a necessidade de abrir a coleção de adesivos separadamente.\n\nO EweSticker oferece uma ampla variedade de opções de personalização, suporte a formatos diversos e integração com aplicativos de mensagens. Se os usuários estão compartilhando imagens estáticas, GIFs animados ou até mesmo vídeos curtos, o aplicativo tem como objetivo fornecer uma maneira envolvente e expressiva de se comunicar usando adesivos personalizados.</string>
     <!-- Como Usar -->
-	<string name="how_to_use_heading">Como Usar</string>
-    <string name="how_to_use_text">Selecione um diretório contendo adesivos e envie-os em seus aplicativos favoritos!</string>
     <!-- Licença -->
-	<string name="license_heading">Licença MIT</string>
     <string name="license_text">Direitos autorais © FredHappyface\nDireitos autorais © Randy Zhou</string>
     <!-- Links -->
-	<string name="links_heading">Links</string>
-    <string name="links_text">- O código-fonte do EweSticker está disponível em https://github.com/FredHappyface/Android.EweSticker\n\n- Os tutoriais o guiarão passo a passo para começar a usar o software. Comece aqui se você for iniciante: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/tutorials\n\n- O guia de ajuda fornece um ponto de partida e destaca problemas comuns que você pode encontrar: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/help\n\n- Licença MIT\n(Consulte a licença para obter mais informações em https://github.com/FredHappyface/Android.EweSticker/blob/main/LICENSE.md )</string>
     <!-- Mensagens Interativas -->
-    <string name="version_heading">InformaÃ§Ã£o da Versão</string>
     <string name="pref_000">Preferências alteradas. Recarregue o teclado para que as configurações se apliquem</string>
     <string name="imported_010">Iniciando a importação. Isso pode levar algum tempo!</string>
     <string name="imported_020">Importados %1$d adesivos. Recarregue o teclado para mostrar os novos adesivos</string>
@@ -56,6 +45,5 @@
     <string name="imported_033">E033: Formato não suportado encontrado (%1$s, arquivo: %2$s/%3$s)</string>
     <string name="version_text" translatable="false">[debug]</string>
     <string name="options_png_fallback">Habilite a recaída do adesivo PNG se o formato do adesivo não for suportado</string>
-    <string name="logs_heading">Logs</string>
     <string name="logs_button">Obter arquivo de log</string>
 </resources>

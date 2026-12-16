@@ -1,6 +1,5 @@
 package com.fredhappyface.ewesticker
 
-import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.SurfaceTexture
@@ -28,21 +27,16 @@ import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
-import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import coil.Coil
-import coil.ImageLoader
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
-import coil.decode.SvgDecoder
-import coil.decode.VideoFrameDecoder
 import coil.dispose
 import coil.imageLoader
 import coil.load
 import com.elvishew.xlog.XLog
 import com.fredhappyface.ewesticker.adapter.StickerPackAdapter
 import com.fredhappyface.ewesticker.model.StickerPack
+import com.fredhappyface.ewesticker.utilities.backupPrefs
+import com.fredhappyface.ewesticker.utilities.defaultPrefs
 import com.fredhappyface.ewesticker.utilities.Cache
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.MediaTrimmer
@@ -50,7 +44,6 @@ import com.fredhappyface.ewesticker.utilities.StickerClickListener
 import com.fredhappyface.ewesticker.utilities.StickerSender
 import com.fredhappyface.ewesticker.utilities.Toaster
 import com.fredhappyface.ewesticker.utilities.Utils
-import com.fredhappyface.ewesticker.utilities.startLogger
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.min
@@ -107,29 +100,13 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 	override fun onCreate() {
 		super.onCreate()
-		startLogger(filesDir)
-
 		XLog.i("=".repeat(80))
 		XLog.i("Loaded $packageName:${javaClass.name}")
 
 		val scale = baseContext.resources.displayMetrics.density
-		val imageLoader =
-			ImageLoader.Builder(baseContext)
-				.components {
-					if (SDK_INT >= 28) {
-						add(ImageDecoderDecoder.Factory())
-					} else {
-						add(GifDecoder.Factory())
-					}
-					add(VideoFrameDecoder.Factory())
-					add(SvgDecoder.Factory())
-				}
-				.build()
-		Coil.setImageLoader(imageLoader)
-
-		this.sharedPreferences = PreferenceManager.getDefaultSharedPreferences(baseContext)
+		this.sharedPreferences = defaultPrefs(baseContext)
 		this.backupSharedPreferences =
-			this.getSharedPreferences("backup_prefs", Context.MODE_PRIVATE)
+			backupPrefs(this)
 
 		this.restoreOnClose = this.backupSharedPreferences.getBoolean("restoreOnClose", false)
 		this.vertical = this.backupSharedPreferences.getBoolean("vertical", false)
@@ -222,16 +199,6 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			list.add(OTHER_CATEGORY)
 		}
 		return list
-	}
-
-	private fun categoryDisplayName(category: String): String {
-		return when (category) {
-			"stickers" -> "Stickers"
-			"audio" -> "Audio"
-			"gifs" -> "GIFs"
-			"video" -> "Video"
-			else -> "Other"
-		}
 	}
 
 	private fun subfolderDisplayName(packPath: String, category: String): String {
@@ -510,7 +477,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		val categories = getAvailableCategories()
 		for (category in categories) {
 			val count = getPacksForCategory(category).sumOf { loadedPacks[it]?.stickerList?.size ?: 0 }
-			val label = if (count > 0) "${categoryDisplayName(category)} ($count)" else categoryDisplayName(category)
+			val label = if (count > 0) "${Utils.categoryDisplayName(category)} ($count)" else Utils.categoryDisplayName(category)
 			val pill = createPillView(label, isCategory = true)
 			pill.tag = category
 			pill.setOnClickListener {

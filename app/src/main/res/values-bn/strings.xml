@@ -11,7 +11,6 @@
 	<string name="update_sticker_pack_heading">স্টিকার প্যাক আপডেট করুন</string>
     <string name="update_sticker_pack_button">স্টিকার শোর্স ডিরেক্টরি চয়ন করুন</string>
     <string name="reload_sticker_pack_button">স্টিকার পুনরায় লোড করুন</string>
-    <string name="update_sticker_pack_info">বর্তমান লোড করা স্টিকার প্যাকের তথ্য:</string>
     <string name="update_sticker_pack_info_path_lbl">- পথ:</string>
     <string name="update_sticker_pack_info_path">সেট করা হয়নি</string>
     <string name="update_sticker_pack_info_date_lbl">- তারিখ:</string>
@@ -28,20 +27,11 @@
     <string name="options_icons_per_x_lbl">"সারির সংখ্যা: "</string>
     <string name="options_icon_size_status_lbl">"আইকন সাইজ: "</string>
     <!-- তথ্য -->
-	<string name="info_heading">তথ্য</string>
-    <string name="info_text">EweSticker হল একটি Android স্টিকার কীবোর্ড অ্যাপ্লিকেশন, যা সমর্থিত মেসেজিং অ্যাপ্সে বিভিন্ন ধরণের কাস্টম স্টিকার শেয়ার করতে উন্নত করা হয়েছে। এই প্রকল্পটি uSticker প্রকল্প থেকে ইন্সপাইরেশন পেয়েছে এবং ওস্টিকার সংরক্ষণের জন্য একটি প্রজ্ঞপতি প্রকল্পের একটি ফোর্ক।</string>
     <!-- বৈশিষ্ট্যসমূহ -->
-	<string name="features_heading">বৈশিষ্ট্যসমূহ</string>
-    <string name="features_text">EweSticker Android অ্যাপটি আপনার মেসেজিং অভিজ্ঞতাকে আরো সুন্দর করার জন্য নিম্নলিখিত প্রধান বৈশিষ্ট্যগুলি প্রদান করে:\n\n- **বিভিন্ন প্রকারের কাস্টম স্টিকার সমর্থিত**: EweSticker বিভিন্ন ধরণের স্টিকার ফরম্যাট সমর্থন করে, যাতে ব্যবহারকারীরা বিভিন্ন উপায়ে তাদের সৃজনশীলতা ভাগ করতে পারেন। সমর্থিত ফরম্যাট হল: image/gif, image/png, image/webp, image/jpeg, image/heif, video/3gpp, video/mp4, video/x-matroska, এবং video/webm।\n\n- **সহজেই স্টিকার শেয়ার করুন**: অবস্থানিক মিডিয়া শেয়ারিং সমর্থন করা মেসেজিং অ্যাপগুলিতে স্টিকার প্রেরণ করুন যা ছবি/পিএনজি কে একটি গ্রহণযোগ্য বিকল্প হিসাবে ব্যবহার করে।\n\n- **কাস্টমাইজেবল স্ক্রোলিং**: আপনার স্টিকার সংগ্রহ পরিবর্তনশীলভাবে দেখার জন্য সারি এবং স্টিকার পূর্বরূপ আয়তন পরিবর্তন করুন।\n\n- **ডিসপ্লে অপশনস**: দেখার অভিজ্ঞতা আপনার পছন্দ এবং ডিভাইস স্ক্রিন মাপের মতো করার জন্য সারির সংখ্যা এবং স্টিকার পূর্বরূপ পরিষ্কার করুন।\n\n- **আপনার স্টিকার লাইব্রেরি অনুসন্ধান করুন**: আবিষ্কার করা সহজ করতে স্টিকার ফাইলের নাম দিয়ে অনুসন্ধান করুন।\n\n- **সিস্টেম থিম সাথে সংহতি**: EweSticker সিস্টেম থিম সাথে অনুগতিপূর্ণভাবে সংহতি প্রদান করে, যাতে অ্যাপের উপস্থিতি আপনার ডিভাইসের পূর্ণাঙ্গ ডিজাইন নির্বাচনের সাথে মিলে।\n\n- **স্টিকার পূর্বরূপ দীর্ঘ প্রেস করুন**: স্টিকার নির্বাচন সুবিধার সাহায্যে, আপনি প্রদর্শন করার জন্য স্টিকার পূর্বরূপ দেখতে দীর্ঘ প্রেস করতে পারেন।\n\nEweSticker কাস্টমাইজেশন বিকল্প, বিভিন্ন পার্টে সমর্থন, এবং মেসেজিং অ্যাপস সংগতি আনতে। ব্যবহারকারীরা যখন স্থায়ী ছবি, গিফ বা সাধারণ ভিডিও শেয়ার করছেন, এই অ্যাপটি সস্থির উপায়ে স্টিকার ব্যবহার করার এবং কাস্টম স্টিকার ব্যবহার করার জন্য একটি মোবাইল এবং উপায় সরবরাহ করতে লক্ষ্য করে।</string>
     <!-- কীভাবে ব্যবহার করবেন -->
-	<string name="how_to_use_heading">কীভাবে ব্যবহার করবেন</string>
-    <string name="how_to_use_text">একটি স্টিকার সংগ্রহ নির্বাচন করুন এবং তাদেরকে আপনার প্রিয় অ্যাপগুলিতে প্রেরণ করুন!</string>
     <!-- লাইসেন্স -->
-	<string name="license_heading">মিট লাইসেন্স</string>
     <string name="license_text">কপিরাইট © ফ্রেডহ্যাপি ফেস\nকপিরাইট © র্যান্ডি জো</string>
     <!-- লিঙ্ক -->
-	<string name="links_heading">লিঙ্কস</string>
-    <string name="links_text">- EweStickerের উৎসকোড উপলব্ধ https://github.com/FredHappyface/Android.EweSticker\n\n- টিউটোরিয়ালগুলি আপনাকে সফলভাবে সফটওয়্যার ব্যবহার করার জন্য এক ধরনের ধরাধারিত ধাক্কা মেয়ে নিয়ে যায়। নতুন হলে এখানে শুরু করুন: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/tutorials\n\n- সাহায্য গাইড একটি শুরুপ্রয়াস প্রদান করে এবং আপনি যে সাধারণ সমস্যা নিয়ে বাধা পান তা প্রতিপাদন করে: https://github.com/FredHappyface/Android.EweSticker/blob/main/documentation/help\n\n- মিট লাইসেন্স\n(আরও তথ্যের জন্য লাইসেন্সটি দেখুন https://github.com/FredHappyface/Android.EweSticker/blob/main/LICENSE.md )</string>
     <string name="pref_000">পছন্দস্থান পরিবর্তন হয়েছে। সেটিংস প্রয়োগ করার জন্য কীবোর্ড পুনরায় লোড করুন</string>
     <string name="imported_010">আমদানি শুরু হয়েছে। এটি কিছু সময় নিতে পারে!</string>
     <string name="imported_020">%1$d টি স্টিকার আমদানি করা হয়েছে। নতুন স্টিকার দেখানোর জন্য কীবোর্ড পুনরায় লোড করুন</string>

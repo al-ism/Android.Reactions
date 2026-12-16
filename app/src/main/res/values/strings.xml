@@ -4,6 +4,9 @@
 	<string name="share_import_title">Save to Reaktions</string>
 	<string name="pack_icon">Folder icon</string>
 	<string name="sticker_icon">Media item</string>
+	<string name="media_manager_title">Media Manager</string>
+	<string name="edit_reaction_title">Edit Reaction</string>
+	<string name="trim_media_title">Trim Media</string>
 	<string name="close_sticker_preview">Tap to close</string>
 
 	<!-- Keyboard -->

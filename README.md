@@ -107,7 +107,6 @@ Third-party keyboard media handling varies by messaging app. Converting `.webp` 
 - `./gradlew assembleDebug` — Build a debug APK
 - `./gradlew assembleRelease` — Build a release APK
 - `./gradlew ktlintCheck` — Run `ktlint` style checks across the Kotlin codebase
-- `./gradlew genDocs` — Generate API reference documentation using Dokka
 
 ## Building From Source
 
