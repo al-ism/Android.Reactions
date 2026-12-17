@@ -33,6 +33,13 @@
 			android:label="@string/edit_reaction_title"
 			android:windowSoftInputMode="adjustResize" />
 		<activity
+			android:name=".PickMediaActivity"
+			android:excludeFromRecents="true"
+			android:exported="false"
+			android:label="@string/pick_media_title"
+			android:taskAffinity=""
+			android:theme="@style/AppTheme.Transparent" />
+		<activity
 			android:name=".MediaTrimActivity"
 			android:excludeFromRecents="true"
 			android:exported="false"

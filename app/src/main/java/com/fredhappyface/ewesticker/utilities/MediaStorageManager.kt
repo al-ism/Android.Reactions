@@ -8,6 +8,8 @@ import com.elvishew.xlog.XLog
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 object MediaStorageManager {
 	private const val BUFFER_SIZE = 64 * 1024
@@ -423,12 +425,19 @@ object MediaStorageManager {
 		}
 	}
 
+	/**
+	 * Stores an edited copy of [originalFile] inside the library.
+	 *
+	 * The data is written to a hidden temporary file first and then moved into place, so a failed
+	 * write can never damage the original when replacing. The result says whether the visible
+	 * root folder could be updated too, so callers can tell the user instead of silently losing it.
+	 */
 	fun saveEditedFile(
 		context: Context,
 		originalFile: File,
 		editedTempFile: File,
 		replaceOriginal: Boolean,
-	): Result<File> {
+	): Result<SavedEdit> {
 		val internalRoot = getInternalRoot(context)
 		val parentDir = originalFile.parentFile
 			?: return Result.failure(IOException("Invalid parent folder"))
@@ -447,43 +456,55 @@ object MediaStorageManager {
 			File(parentDir, resolveUniqueName(parentDir, proposed))
 		}
 
+		val partial = File(parentDir, ".${targetInternal.name}.part")
 		try {
 			editedTempFile.inputStream().buffered(BUFFER_SIZE).use { input ->
-				targetInternal.outputStream().buffered(BUFFER_SIZE).use { output ->
+				partial.outputStream().buffered(BUFFER_SIZE).use { output ->
 					input.copyTo(output)
 				}
 			}
+			if (partial.length() == 0L) throw IOException("Edited file is empty")
+			Files.move(partial.toPath(), targetInternal.toPath(), StandardCopyOption.REPLACE_EXISTING)
 		} catch (e: IOException) {
+			partial.delete()
 			return Result.failure(e)
 		}
 
-		val treeUri = getSavedTreeUri(context)
-		if (treeUri != null) {
-			val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
-			if (rootDoc != null && rootDoc.canWrite()) {
-				val destDocDir = getOrCreateDocumentDir(rootDoc, parentRelPath)
-				if (destDocDir != null) {
-					if (replaceOriginal) {
-						destDocDir.findFile(targetInternal.name)?.delete()
-					}
-					val destDoc = destDocDir.createFile("application/octet-stream", targetInternal.name)
-					if (destDoc != null) {
-						try {
-							context.contentResolver.openOutputStream(destDoc.uri)?.use { out ->
-								targetInternal.inputStream().buffered(BUFFER_SIZE).use { input ->
-									input.copyTo(out)
-								}
-							}
-						} catch (e: IOException) {
-							XLog.e("Could not sync edited file to visible folder", e)
-						}
-					}
-				}
-			}
-		}
-
+		val mirrored = mirrorToVisibleFolder(context, parentRelPath, targetInternal, replaceOriginal)
 		bumpLibraryVersion(context)
-		return Result.success(targetInternal)
+		return Result.success(SavedEdit(targetInternal, mirrored))
+	}
+
+	/** Returns true when there is nothing to mirror or the visible folder now holds [file]. */
+	private fun mirrorToVisibleFolder(
+		context: Context,
+		relativeDir: String,
+		file: File,
+		overwrite: Boolean,
+	): Boolean {
+		val treeUri = getSavedTreeUri(context) ?: return true
+		val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
+		if (rootDoc == null || !rootDoc.canWrite()) {
+			XLog.w("Visible root folder is not writable; '${file.name}' exists only inside the app")
+			return false
+		}
+		val destDir = getOrCreateDocumentDir(rootDoc, relativeDir) ?: return false
+		val existing = destDir.findFile(file.name)
+		val doc = if (overwrite && existing != null) {
+			existing
+		} else {
+			destDir.createFile("application/octet-stream", file.name) ?: return false
+		}
+		return try {
+			// "wt" truncates; plain "w" may leave old bytes behind on some providers.
+			context.contentResolver.openOutputStream(doc.uri, "wt")?.use { out ->
+				file.inputStream().buffered(BUFFER_SIZE).use { it.copyTo(out) }
+				true
+			} ?: false
+		} catch (e: IOException) {
+			XLog.e("Could not sync edited file to visible folder", e)
+			false
+		}
 	}
 
 	fun importLocalFileToFolder(
@@ -669,3 +690,6 @@ object MediaStorageManager {
 		return "${base}_$counter$ext"
 	}
 }
+
+/** Outcome of [MediaStorageManager.saveEditedFile]. */
+class SavedEdit(val file: File, val mirroredToVisibleFolder: Boolean)

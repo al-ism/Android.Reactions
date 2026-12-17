@@ -7,6 +7,13 @@
 	<string name="media_manager_title">Media Manager</string>
 	<string name="edit_reaction_title">Edit Reaction</string>
 	<string name="trim_media_title">Trim Media</string>
+	<string name="pick_importing">Saving to Reaktions…</string>
+	<string name="pick_failed">Couldn't import that file</string>
+	<string name="pick_saved_title">Saved to Reaktions/%1$s</string>
+	<string name="pick_send">Send</string>
+	<string name="pick_trim">Trim first</string>
+	<string name="pick_keep">Keep only</string>
+	<string name="pick_media_title">Add from phone</string>
 	<string name="library_loading">Loading library…</string>
 	<string name="close_sticker_preview">Tap to close</string>
 

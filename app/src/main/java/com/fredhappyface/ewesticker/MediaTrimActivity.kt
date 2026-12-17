@@ -43,10 +43,14 @@ class MediaTrimActivity : AppCompatActivity() {
 	companion object {
 		const val EXTRA_FILE_PATH = "extra_trim_file_path"
 
-		fun createIntent(context: Context, file: File): Intent {
+		/** Set on RESULT_OK: absolute path of the trimmed file that was saved. */
+		const val EXTRA_RESULT_PATH = "extra_trim_result_path"
+
+		/** [newTask] must be false when the caller wants a result (NEW_TASK cancels it at once). */
+		fun createIntent(context: Context, file: File, newTask: Boolean = true): Intent {
 			return Intent(context, MediaTrimActivity::class.java).apply {
 				putExtra(EXTRA_FILE_PATH, file.absolutePath)
-				addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+				if (newTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 			}
 		}
 	}
@@ -618,13 +622,26 @@ class MediaTrimActivity : AppCompatActivity() {
 				},
 			)
 
+			// Report what was really written, not what we hoped for.
+			val savedDurationMs = finalResult.getOrNull()?.let { readDurationMs(it.file) } ?: 0L
+
 			withContext(Dispatchers.Main) {
-				finalResult.onSuccess { savedFile ->
+				finalResult.onSuccess { saved ->
+					val length = if (savedDurationMs > 0L) " (${formatTime(savedDurationMs)})" else ""
+					val warning = if (saved.mirroredToVisibleFolder) {
+						""
+					} else {
+						"\nSaved inside the app only: your Reaktions folder could not be updated."
+					}
 					Toast.makeText(
 						this@MediaTrimActivity,
-						"Saved ${savedFile.name}",
-						Toast.LENGTH_SHORT,
+						"Saved ${saved.file.name}$length$warning",
+						if (saved.mirroredToVisibleFolder) Toast.LENGTH_SHORT else Toast.LENGTH_LONG,
 					).show()
+					setResult(
+						RESULT_OK,
+						Intent().putExtra(EXTRA_RESULT_PATH, saved.file.absolutePath),
+					)
 					finish()
 				}.onFailure { err ->
 					saveCopyBtn.isEnabled = true

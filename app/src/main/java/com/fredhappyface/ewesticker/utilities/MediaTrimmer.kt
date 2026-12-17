@@ -78,10 +78,34 @@ object MediaTrimmer {
 					)
 				}
 			}
+			verifyOutput(outputFile, ext)
 			Result.success(outputFile)
 		} catch (e: Exception) {
 			outputFile.delete()
 			Result.failure(e)
+		}
+	}
+
+	/** A trim only counts as saved if the result exists and can actually be opened. */
+	private fun verifyOutput(file: File, ext: String) {
+		if (!file.exists() || file.length() == 0L) {
+			throw IOException("Trimmed file is empty")
+		}
+		if (ext == "mp3" || ext == "wav") return
+		val retriever = MediaMetadataRetriever()
+		try {
+			retriever.setDataSource(file.absolutePath)
+			val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+			if (duration == null || duration <= 0L) {
+				throw IOException("Trimmed file is not playable")
+			}
+		} catch (e: RuntimeException) {
+			throw IOException("Trimmed file is not playable", e)
+		} finally {
+			try {
+				retriever.release()
+			} catch (_: Exception) {
+			}
 		}
 	}
 
@@ -182,6 +206,7 @@ object MediaTrimmer {
 			val buffer = ByteBuffer.allocate(maxBufferSize)
 			val bufferInfo = MediaCodec.BufferInfo()
 			val lastPtsByTrack = HashMap<Int, Long>()
+			val keepOriginalOrder = outputFormat == MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
 			val finishedTracks = HashSet<Int>()
 			var wroteAnySample = false
 
@@ -216,11 +241,16 @@ object MediaTrimmer {
 				if (sampleSize < 0) break
 
 				var pts = (sampleTime - baseUs).coerceAtLeast(0L)
-				val prevPts = lastPtsByTrack[dstTrack]
-				if (prevPts != null && pts <= prevPts) {
-					pts = prevPts + 1L
+				// MP4 streams with B-frames deliver samples in decode order, so their presentation
+				// times are legitimately non-monotonic. Rewriting them corrupts the clip. Only the
+				// WebM/Ogg muxers need strictly increasing times.
+				if (!keepOriginalOrder) {
+					val prevPts = lastPtsByTrack[dstTrack]
+					if (prevPts != null && pts <= prevPts) {
+						pts = prevPts + 1L
+					}
+					lastPtsByTrack[dstTrack] = pts
 				}
-				lastPtsByTrack[dstTrack] = pts
 
 				var flags = 0
 				if ((extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
@@ -240,6 +270,11 @@ object MediaTrimmer {
 			if (!wroteAnySample) {
 				throw IOException("No media frames found in the selected range")
 			}
+
+			// The MP4 index is only written here. If this fails the file is unusable, so the
+			// error must reach the caller instead of being reported as a successful save.
+			muxerStarted = false
+			muxer.stop()
 		} finally {
 			try {
 				if (muxerStarted) {

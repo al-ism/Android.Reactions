@@ -38,6 +38,7 @@ import com.fredhappyface.ewesticker.model.StickerPack
 import com.fredhappyface.ewesticker.utilities.Cache
 import com.fredhappyface.ewesticker.utilities.MediaLibraryScanner
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
+import com.fredhappyface.ewesticker.utilities.PendingSend
 import com.fredhappyface.ewesticker.utilities.MediaTrimmer
 import com.fredhappyface.ewesticker.utilities.StickerClickListener
 import com.fredhappyface.ewesticker.utilities.StickerSender
@@ -49,6 +50,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,6 +67,9 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	private lateinit var sharedPreferences: SharedPreferences
 	private lateinit var backupSharedPreferences: SharedPreferences
 	private var restoreOnClose = false
+
+	// Leaving the chat for our own picker must not trigger "switch back on close".
+	private var skipRestoreOnce = false
 	private var vertical = false
 	private var scroll = false
 	private var vibrate = false
@@ -276,6 +281,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	override fun onEvaluateFullscreenMode(): Boolean = false
 
 	override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
+		skipRestoreOnce = false
 		this.stickerSender = StickerSender(
 			this.baseContext,
 			this.toaster,
@@ -287,11 +293,28 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			this.isPngFallback,
 			this.serviceScope,
 		)
+
+		// Back from "add from phone": make sure the keyboard comes up so the file can be sent.
+		if (PendingSend.hasFresh()) {
+			serviceScope.launch {
+				delay(150)
+				requestShowSelf(0)
+			}
+		}
 	}
 
 	override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
 		super.onStartInputView(info, restarting)
 		refreshIfLibraryChanged()
+		sendPendingPickedFile()
+	}
+
+	/** Sends the file chosen in [PickMediaActivity] (picked, optionally trimmed, already saved). */
+	private fun sendPendingPickedFile() {
+		val file = PendingSend.take() ?: return
+		if (!this::stickerSender.isInitialized) return
+		recentCache.add(file.path)
+		stickerSender.sendSticker(file)
 	}
 
 	override fun onWindowShown() {
@@ -309,7 +332,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		editor.putString("activePack", this.activePack)
 		editor.apply()
 		super.onFinishInput()
-		if (restoreOnClose) {
+		if (restoreOnClose && !skipRestoreOnce) {
 			closeKeyboard()
 		}
 	}
@@ -471,10 +494,20 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		}
 	}
 
+	private fun openPhonePicker() {
+		stopPreviewMedia()
+		skipRestoreOnce = true
+		startActivity(PickMediaActivity.createIntent(this))
+	}
+
 	private fun createTopCategoryBar() {
 		this.packsList.removeAllViewsInLayout()
 		utilityButtons.clear()
 		categoryPills.clear()
+
+		addUtilityButton("__pick__", R.drawable.ic_add_media) {
+			openPhonePicker()
+		}
 
 		if (this.backupSharedPreferences.getBoolean("showSearchButton", true)) {
 			addUtilityButton("__search__", R.drawable.search_circle) {

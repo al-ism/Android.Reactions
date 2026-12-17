@@ -7,7 +7,7 @@ class StickerPack(
 	internal val displayPath: String = packDir.name,
 ) {
 	private val stickers: Array<File>? =
-		packDir.listFiles { obj: File -> obj.isFile }?.sortedArray()
+		packDir.listFiles { obj: File -> obj.isFile && !obj.name.startsWith(".") }?.sortedArray()
 
 	internal val name: String = packDir.name
 
