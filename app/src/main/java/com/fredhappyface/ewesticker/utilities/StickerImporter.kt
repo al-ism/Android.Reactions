@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.view.View
 import androidx.documentfile.provider.DocumentFile
 import com.elvishew.xlog.XLog
 import com.fredhappyface.ewesticker.R
@@ -12,6 +11,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -36,10 +36,24 @@ class StickerImporter(
 
 	private val mainHandler = Handler(Looper.getMainLooper())
 
-	private fun updateProgressBar(currentProgress: Int, totalCount: Int) {
+	private val completed = AtomicInteger(0)
+	private val lastShownPercent = AtomicInteger(-1)
+
+	/**
+	 * Files finish in parallel and in any order, so progress is derived from a completed counter,
+	 * and only ever moves forward. Updates are posted only when the whole percent changes, which
+	 * keeps the bar smooth instead of flooding the UI thread with thousands of redraws.
+	 */
+	private fun reportProgress(totalCount: Int) {
 		if (totalCount <= 0) return
-		val progressPercentage = (currentProgress.toFloat() / totalCount.toFloat()) * 100
-		progressBar.progress = progressPercentage.toInt()
+		val percent = completed.incrementAndGet() * 100 / totalCount
+		if (percent > lastShownPercent.getAndUpdate { maxOf(it, percent) }) {
+			mainHandler.post {
+				if (percent >= progressBar.progress) {
+					progressBar.setProgressCompat(percent, true)
+				}
+			}
+		}
 	}
 
 	suspend fun importStickers(stickerDirPath: String): Int {
@@ -51,8 +65,8 @@ class StickerImporter(
 		MediaStorageManager.ensureCategoryDirectories(context, treeUri)
 
 		withContext(Dispatchers.Main) {
-			progressBar.visibility = View.VISIBLE
 			progressBar.isIndeterminate = true
+			progressBar.show()
 		}
 
 		XLog.i("Walking $stickerDirPath...")
@@ -70,22 +84,25 @@ class StickerImporter(
 
 		withContext(Dispatchers.Main) {
 			progressBar.isIndeterminate = false
+			progressBar.setProgressCompat(0, false)
 		}
 
 		val toCopy = leafNodes.take(MAX_FILES)
 		withContext(Dispatchers.IO) {
-			toCopy.mapIndexed { index, item ->
+			toCopy.map { item ->
 				async {
 					importSticker(item)
-					mainHandler.post {
-						updateProgressBar(index + 1, toCopy.size)
-					}
+					reportProgress(toCopy.size)
 				}
 			}.awaitAll()
 		}
 
 		withContext(Dispatchers.Main) {
-			progressBar.visibility = View.GONE
+			progressBar.setProgressCompat(100, true)
+		}
+		delay(250) // let the bar finish filling before it fades out
+		withContext(Dispatchers.Main) {
+			progressBar.hide()
 		}
 
 		XLog.i("Copied ${totalStickers.get()} / ${detectedStickers.get()}")

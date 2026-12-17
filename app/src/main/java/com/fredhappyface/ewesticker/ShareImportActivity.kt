@@ -196,11 +196,11 @@ class ShareImportActivity : AppCompatActivity() {
 		val banner = TextView(this).apply {
 			text = message
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-			setTextColor(Color.parseColor("#E6EAF0"))
+			setTextColor(getColor(R.color.fg))
 			setPadding(dp(12), dp(10), dp(12), dp(10))
 			background = GradientDrawable().apply {
 				cornerRadius = dp(10).toFloat()
-				setColor(Color.parseColor("#333846"))
+				setColor(getColor(R.color.bg2))
 			}
 			layoutParams = LinearLayout.LayoutParams(
 				LinearLayout.LayoutParams.MATCH_PARENT,

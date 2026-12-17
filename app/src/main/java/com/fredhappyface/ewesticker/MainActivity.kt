@@ -268,6 +268,12 @@ class MainActivity : AppCompatActivity() {
 		compoundButton.isChecked =
 			this.backupSharedPreferences.getBoolean(sharedPrefKey, sharedPrefDefault)
 		callback(compoundButton.isChecked)
+		// The label sits next to the box; let the whole row toggle it, at a comfortable height.
+		(compoundButton.parent as? android.widget.LinearLayout)?.apply {
+			minimumHeight = (48 * resources.displayMetrics.density).toInt()
+			gravity = android.view.Gravity.CENTER_VERTICAL
+			setOnClickListener { compoundButton.toggle() }
+		}
 		compoundButton.setOnCheckedChangeListener { _: CompoundButton?, isChecked: Boolean ->
 			if (isApplyingSettings) return@setOnCheckedChangeListener
 			showChangedPrefText()

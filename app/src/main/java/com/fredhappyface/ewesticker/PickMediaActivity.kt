@@ -117,8 +117,8 @@ class PickMediaActivity : AppCompatActivity() {
 
 	private fun showActions(file: File) {
 		val builder = AlertDialog.Builder(this)
-			.setTitle(getString(R.string.pick_saved_title, file.parentFile?.name ?: ""))
-			.setMessage(file.name)
+			.setTitle(R.string.pick_saved_title)
+			.setMessage("${file.parentFile?.name.orEmpty()}/${file.name}")
 			.setPositiveButton(R.string.pick_send) { _, _ -> sendAndFinish(file) }
 			.setNegativeButton(R.string.pick_keep) { _, _ -> finish() }
 			.setOnCancelListener { finish() }

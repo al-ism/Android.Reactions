@@ -25,7 +25,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
@@ -148,8 +147,6 @@ class MediaTrimActivity : AppCompatActivity() {
 
 	private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-	private fun isDarkTheme(): Boolean = ColorUtils.calculateLuminance(getColor(R.color.bg)) < 0.5
-
 	private fun readDurationMs(file: File): Long {
 		val retriever = MediaMetadataRetriever()
 		return try {
@@ -175,8 +172,8 @@ class MediaTrimActivity : AppCompatActivity() {
 	}
 
 	private fun buildLayout() {
-		val textPrimary = if (isDarkTheme()) Color.parseColor("#E6EAF0") else Color.parseColor("#1F242D")
-		val textSecondary = if (isDarkTheme()) Color.parseColor("#AAB2C0") else Color.parseColor("#5F6368")
+		val textPrimary = getColor(R.color.fg)
+		val textSecondary = getColor(R.color.fg_muted)
 
 		val rootColumn = LinearLayout(this).apply {
 			orientation = LinearLayout.VERTICAL
@@ -423,10 +420,12 @@ class MediaTrimActivity : AppCompatActivity() {
 	private fun createNudgeButton(label: String, onClick: () -> Unit): Button {
 		return Button(this).apply {
 			text = label
-			setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-			minWidth = 0
-			minimumWidth = 0
-			setPadding(dp(10), dp(4), dp(10), dp(4))
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+			minWidth = dp(48)
+			minimumWidth = dp(48)
+			minHeight = dp(44)
+			minimumHeight = dp(44)
+			setPadding(dp(12), dp(6), dp(12), dp(6))
 			layoutParams = LinearLayout.LayoutParams(
 				LinearLayout.LayoutParams.WRAP_CONTENT,
 				LinearLayout.LayoutParams.WRAP_CONTENT,

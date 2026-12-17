@@ -260,8 +260,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				)
 				.toInt()
 
-		val isDarkBg = ColorUtils.calculateLuminance(getColor(R.color.bg)) < 0.5
-		val defaultKeyIconColor = if (isDarkBg) Color.parseColor("#E6EAF0") else Color.parseColor("#3C4043")
+		val defaultKeyIconColor = getColor(R.color.fg)
 		this.pinnedBackButton.imageTintList = null
 		this.pinnedBackButton.setColorFilter(defaultKeyIconColor)
 
@@ -437,12 +436,12 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			if (selected) {
 				setColor(getColor(R.color.accent))
 			} else {
-				setColor(Color.parseColor("#2A2F3A"))
-				setStroke(dpToPx(1), Color.parseColor("#3E4554"))
+				setColor(getColor(R.color.bg2))
+				setStroke(dpToPx(1), ColorUtils.setAlphaComponent(getColor(R.color.fg), 0x33))
 			}
 		}
 		pill.background = bg
-		pill.setTextColor(if (selected) getColor(R.color.onAccent) else Color.parseColor("#E6EAF0"))
+		pill.setTextColor(if (selected) getColor(R.color.onAccent) else getColor(R.color.fg))
 		pill.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
 	}
 
@@ -452,17 +451,18 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isCategory) 13f else 12f)
 			gravity = Gravity.CENTER
 			maxLines = 1
+			minHeight = dpToPx(if (isCategory) 40 else 36)
 			setPadding(
-				dpToPx(if (isCategory) 12 else 11),
-				dpToPx(if (isCategory) 7 else 5),
-				dpToPx(if (isCategory) 12 else 11),
-				dpToPx(if (isCategory) 7 else 5),
+				dpToPx(if (isCategory) 16 else 14),
+				dpToPx(if (isCategory) 8 else 6),
+				dpToPx(if (isCategory) 16 else 14),
+				dpToPx(if (isCategory) 8 else 6),
 			)
 			layoutParams = LinearLayout.LayoutParams(
 				LinearLayout.LayoutParams.WRAP_CONTENT,
 				LinearLayout.LayoutParams.WRAP_CONTENT,
 			).apply {
-				marginEnd = dpToPx(6)
+				marginEnd = dpToPx(8)
 			}
 		}
 	}
@@ -480,7 +480,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	private fun updateTopBarHighlight(activeTag: String) {
 		for ((tag, btn) in utilityButtons) {
 			btn.setColorFilter(
-				getColor(if (tag == activeTag) R.color.accent_a else R.color.transparent),
+				if (tag == activeTag) ColorUtils.setAlphaComponent(getColor(R.color.accent), 0x88) else getColor(R.color.transparent),
 			)
 		}
 		for ((cat, pill) in categoryPills) {
@@ -608,7 +608,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	private fun showEmptyState(message: String) {
 		val tv = TextView(this).apply {
 			text = message
-			setTextColor(Color.parseColor("#B0B7C3"))
+			setTextColor(getColor(R.color.fg_muted))
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
 			gravity = Gravity.CENTER
 			setPadding(dpToPx(24), dpToPx(24), dpToPx(24), dpToPx(24))
@@ -821,9 +821,11 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 			setTextColor(Color.WHITE)
 			setTypeface(null, Typeface.BOLD)
 			gravity = Gravity.CENTER
-			setPadding(dpToPx(13), dpToPx(8), dpToPx(13), dpToPx(8))
+			minHeight = dpToPx(44)
+			minWidth = dpToPx(64)
+			setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(10))
 			background = GradientDrawable().apply {
-				cornerRadius = dpToPx(18).toFloat()
+				cornerRadius = dpToPx(22).toFloat()
 				setColor(bgColor)
 			}
 			layoutParams = LinearLayout.LayoutParams(

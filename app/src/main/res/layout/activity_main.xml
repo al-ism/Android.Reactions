@@ -127,7 +127,7 @@
 
 					<Button
 						android:id="@+id/reloadStickerPackInfoBtn"
-						style="@style/button"
+						style="@style/button_secondary"
 						android:onClick="reloadStickers"
 						android:text="@string/reload_sticker_pack_button"
 						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
@@ -153,7 +153,13 @@
 						android:id="@+id/linearProgressIndicator"
 						android:layout_width="match_parent"
 						android:layout_height="wrap_content"
-						android:visibility="gone" />
+						android:visibility="gone"
+						app:hideAnimationBehavior="inward"
+						app:indeterminateAnimationType="contiguous"
+						app:minHideDelay="300"
+						app:showAnimationBehavior="outward"
+						app:trackCornerRadius="4dp"
+						app:trackThickness="6dp" />
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
 
@@ -334,7 +340,7 @@
 						android:text="@string/license_text" />
 
 					<Button
-						style="@style/button"
+						style="@style/button_secondary"
 						android:onClick="saveLogs"
 						android:text="@string/logs_button"
 						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />

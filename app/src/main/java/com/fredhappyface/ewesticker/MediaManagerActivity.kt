@@ -101,8 +101,6 @@ class MediaManagerActivity : AppCompatActivity() {
 
 	private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-	private fun isDarkTheme(): Boolean = ColorUtils.calculateLuminance(getColor(R.color.bg)) < 0.5
-
 	private fun buildLayout() {
 		val frameRoot = FrameLayout(this).apply {
 			setBackgroundColor(getColor(R.color.bg))
@@ -201,7 +199,7 @@ class MediaManagerActivity : AppCompatActivity() {
 		val hintText = TextView(this).apply {
 			text = "Tap to preview • Long-press to Rename, Move, Trim, or Delete"
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-			setTextColor(if (isDarkTheme()) Color.parseColor("#AAB2C0") else Color.parseColor("#5F6368"))
+			setTextColor(getColor(R.color.fg_muted))
 			setPadding(dp(12), dp(2), dp(12), dp(6))
 		}
 		mainColumn.addView(hintText)
@@ -229,7 +227,7 @@ class MediaManagerActivity : AppCompatActivity() {
 			text = "This folder is empty.\nTap Import above, share media to Reaktions, or drop files in your root folder."
 			gravity = Gravity.CENTER
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-			setTextColor(if (isDarkTheme()) Color.parseColor("#AAB2C0") else Color.parseColor("#5F6368"))
+			setTextColor(getColor(R.color.fg_muted))
 			setPadding(dp(24), dp(24), dp(24), dp(24))
 			visibility = View.GONE
 			layoutParams = FrameLayout.LayoutParams(
@@ -348,23 +346,18 @@ class MediaManagerActivity : AppCompatActivity() {
 	}
 
 	private fun stylePill(pill: TextView, selected: Boolean, isCategory: Boolean) {
-		val dark = isDarkTheme()
 		val bg = GradientDrawable().apply {
 			cornerRadius = dp(if (isCategory) 16 else 14).toFloat()
 			if (selected) {
 				setColor(getColor(R.color.accent))
 			} else {
-				setColor(if (dark) Color.parseColor("#2A2F3A") else Color.parseColor("#E8ECF2"))
-				setStroke(dp(1), if (dark) Color.parseColor("#3E4554") else Color.parseColor("#CFD6E0"))
+				setColor(getColor(R.color.bg2))
+				setStroke(dp(1), ColorUtils.setAlphaComponent(getColor(R.color.fg), 0x33))
 			}
 		}
 		pill.background = bg
 		pill.setTextColor(
-			when {
-				selected -> getColor(R.color.onAccent)
-				dark -> Color.parseColor("#E6EAF0")
-				else -> Color.parseColor("#1F242D")
-			},
+			if (selected) getColor(R.color.onAccent) else getColor(R.color.fg),
 		)
 		pill.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
 	}
@@ -892,14 +885,13 @@ class MediaManagerActivity : AppCompatActivity() {
 		) : RecyclerView.ViewHolder(root)
 
 		override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-			val dark = isDarkTheme()
 			val card = LinearLayout(parent.context).apply {
 				orientation = LinearLayout.VERTICAL
 				gravity = Gravity.CENTER_HORIZONTAL
 				setPadding(dp(6), dp(6), dp(6), dp(6))
 				background = GradientDrawable().apply {
 					cornerRadius = dp(10).toFloat()
-					setColor(if (dark) Color.parseColor("#1E222B") else Color.parseColor("#F1F3F6"))
+					setColor(getColor(R.color.bg2))
 				}
 				layoutParams = RecyclerView.LayoutParams(
 					RecyclerView.LayoutParams.MATCH_PARENT,
@@ -919,7 +911,7 @@ class MediaManagerActivity : AppCompatActivity() {
 				maxLines = 1
 				ellipsize = TextUtils.TruncateAt.END
 				gravity = Gravity.CENTER
-				setTextColor(if (dark) Color.parseColor("#E6EAF0") else Color.parseColor("#1F242D"))
+				setTextColor(getColor(R.color.fg))
 				setPadding(dp(2), dp(4), dp(2), 0)
 				layoutParams = LinearLayout.LayoutParams(
 					LinearLayout.LayoutParams.MATCH_PARENT,
