@@ -155,7 +155,6 @@
 						android:layout_height="wrap_content"
 						android:visibility="gone"
 						app:hideAnimationBehavior="inward"
-						app:indeterminateAnimationType="contiguous"
 						app:minHideDelay="300"
 						app:showAnimationBehavior="outward"
 						app:trackCornerRadius="4dp"
