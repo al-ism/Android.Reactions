@@ -40,7 +40,6 @@ import coil.dispose
 import coil.load
 import coil.request.repeatCount
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
-import com.fredhappyface.ewesticker.utilities.MediaTrimmer
 import com.fredhappyface.ewesticker.utilities.Utils
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.Dispatchers
@@ -197,7 +196,7 @@ class MediaManagerActivity : AppCompatActivity() {
 		mainColumn.addView(subfolderScroll)
 
 		val hintText = TextView(this).apply {
-			text = "Tap to preview • Long-press to Rename, Move, Trim, or Delete"
+			text = "Tap to preview • Long-press to Rename, Move, or Delete"
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
 			setTextColor(getColor(R.color.fg_muted))
 			setPadding(dp(12), dp(2), dp(12), dp(6))
@@ -534,19 +533,13 @@ class MediaManagerActivity : AppCompatActivity() {
 	}
 
 	private fun showItemContextMenu(file: File) {
-		val canTrimItem = (Utils.isAudio(file) || Utils.isVideo(file)) && MediaTrimmer.canTrim(file)
-		val options = if (canTrimItem) {
-			arrayOf("Rename", "Move", "Trim", "Delete", "Preview")
-		} else {
-			arrayOf("Rename", "Move", "Delete", "Preview")
-		}
+		val options = arrayOf("Rename", "Move", "Delete", "Preview")
 		AlertDialog.Builder(this)
 			.setTitle(file.name)
 			.setItems(options) { _, which ->
 				when (options[which]) {
 					"Rename" -> showRenameDialog(file)
 					"Move" -> showMoveDialog(file, preselectFolder = null)
-					"Trim" -> startActivity(MediaTrimActivity.createIntent(this, file))
 					"Delete" -> showDeleteDialog(file)
 					"Preview" -> showPreviewDialog(file)
 				}
@@ -649,13 +642,6 @@ class MediaManagerActivity : AppCompatActivity() {
 				stopPreviewMedia()
 			}
 
-		if ((Utils.isAudio(file) || Utils.isVideo(file)) && MediaTrimmer.canTrim(file)) {
-			builder.setNegativeButton("Trim") { _, _ ->
-				dialogDismissed = true
-				stopPreviewMedia()
-				startActivity(MediaTrimActivity.createIntent(this, file))
-			}
-		}
 		builder.show()
 	}
 

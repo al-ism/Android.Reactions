@@ -172,6 +172,10 @@
 						style="@style/heading"
 						android:text="@string/options_heading" />
 
+					<Button
+						android:id="@+id/themeModeBtn"
+						style="@style/button_secondary" />
+
 					<LinearLayout
 						style="@style/widthMatchHeightWrap"
 						android:orientation="horizontal">

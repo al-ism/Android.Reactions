@@ -39,7 +39,6 @@ import com.fredhappyface.ewesticker.utilities.Cache
 import com.fredhappyface.ewesticker.utilities.MediaLibraryScanner
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
 import com.fredhappyface.ewesticker.utilities.PendingSend
-import com.fredhappyface.ewesticker.utilities.MediaTrimmer
 import com.fredhappyface.ewesticker.utilities.StickerClickListener
 import com.fredhappyface.ewesticker.utilities.StickerSender
 import com.fredhappyface.ewesticker.utilities.Toaster
@@ -308,7 +307,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		sendPendingPickedFile()
 	}
 
-	/** Sends the file chosen in [PickMediaActivity] (picked, optionally trimmed, already saved). */
+	/** Sends the file chosen in [PickMediaActivity] (picked and already saved). */
 	private fun sendPendingPickedFile() {
 		val file = PendingSend.take() ?: return
 		if (!this::stickerSender.isInitialized) return
@@ -973,14 +972,6 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 				)
 			},
 		)
-		if ((Utils.isAudio(sticker) || Utils.isVideo(sticker)) && MediaTrimmer.canTrim(sticker)) {
-			actionBar.addView(
-				createContextActionButton("Trim", Color.parseColor("#EF6C00")) {
-					dismissAction()
-					startActivity(MediaTrimActivity.createIntent(this, sticker))
-				},
-			)
-		}
 		actionBar.addView(
 			createContextActionButton("Delete", Color.parseColor("#C62828")) {
 				dismissAction()

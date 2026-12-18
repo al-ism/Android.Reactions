@@ -13,7 +13,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.elvishew.xlog.XLog
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
-import com.fredhappyface.ewesticker.utilities.MediaTrimmer
 import com.fredhappyface.ewesticker.utilities.PendingSend
 import com.fredhappyface.ewesticker.utilities.Utils
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +22,7 @@ import java.io.File
 
 /**
  * Opened from the keyboard's "+" button. Pick a sticker, audio or video file from the phone, it is
- * copied into the matching Reaktions subfolder, can be trimmed, and is then sent to the chat that
+ * copied into the matching Reaktions subfolder and is then sent to the chat that
  * the keyboard came from.
  */
 class PickMediaActivity : AppCompatActivity() {
@@ -42,19 +41,6 @@ class PickMediaActivity : AppCompatActivity() {
 
 	private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
 		if (uri == null) finish() else importPicked(uri)
-	}
-
-	private val trimLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-		val trimmedPath = if (result.resultCode == RESULT_OK) {
-			result.data?.getStringExtra(MediaTrimActivity.EXTRA_RESULT_PATH)
-		} else {
-			null
-		}
-		if (trimmedPath != null) {
-			sendAndFinish(File(trimmedPath))
-		} else {
-			imported?.let { showActions(it) } ?: finish()
-		}
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,11 +108,6 @@ class PickMediaActivity : AppCompatActivity() {
 			.setPositiveButton(R.string.pick_send) { _, _ -> sendAndFinish(file) }
 			.setNegativeButton(R.string.pick_keep) { _, _ -> finish() }
 			.setOnCancelListener { finish() }
-		if (MediaTrimmer.canTrim(file)) {
-			builder.setNeutralButton(R.string.pick_trim) { _, _ ->
-				trimLauncher.launch(MediaTrimActivity.createIntent(this, file, newTask = false))
-			}
-		}
 		actionDialog = builder.show()
 	}
 

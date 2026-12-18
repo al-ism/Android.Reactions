@@ -23,6 +23,7 @@ object Utils {
 
 	private val ignoredExtensions = setOf(
 		"txt",
+		"tmp",
 		"json",
 		"xml",
 		"md",

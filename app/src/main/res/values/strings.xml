@@ -6,12 +6,15 @@
 	<string name="sticker_icon">Media item</string>
 	<string name="media_manager_title">Media Manager</string>
 	<string name="edit_reaction_title">Edit Reaction</string>
-	<string name="trim_media_title">Trim Media</string>
+	<string name="theme_mode_title">Theme</string>
+	<string name="theme_mode_label">Theme: %1$s</string>
+	<string name="theme_system">Follow system</string>
+	<string name="theme_light">Light</string>
+	<string name="theme_dark">Dark</string>
 	<string name="pick_importing">Saving…</string>
 	<string name="pick_failed">Couldn\'t import that file</string>
 	<string name="pick_saved_title">Saved</string>
 	<string name="pick_send">Send</string>
-	<string name="pick_trim">Trim first</string>
 	<string name="pick_keep">Keep only</string>
 	<string name="pick_media_title">Add from phone</string>
 	<string name="library_loading">Loading…</string>

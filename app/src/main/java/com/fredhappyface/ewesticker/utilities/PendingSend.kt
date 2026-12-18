@@ -3,7 +3,7 @@ package com.fredhappyface.ewesticker.utilities
 import java.io.File
 
 /**
- * Hand-over from an activity (pick / trim) back to the keyboard: "send this file as soon as the chat
+ * Hand-over from an activity (pick) back to the keyboard: "send this file as soon as the chat
  * shows the keyboard again". The keyboard and the activities share one process, so a plain
  * in-memory holder is enough. It expires so an abandoned request is never sent later by surprise.
  */

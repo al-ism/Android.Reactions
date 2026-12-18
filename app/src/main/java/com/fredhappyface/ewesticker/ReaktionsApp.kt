@@ -15,6 +15,8 @@ import com.elvishew.xlog.XLog
 import com.elvishew.xlog.printer.AndroidPrinter
 import com.elvishew.xlog.printer.file.FilePrinter
 import com.elvishew.xlog.printer.file.naming.DateFileNameGenerator
+import com.fredhappyface.ewesticker.utilities.SettingsStore
+import com.fredhappyface.ewesticker.utilities.ThemeMode
 import java.io.File
 
 /**
@@ -25,14 +27,27 @@ class ReaktionsApp : Application(), ImageLoaderFactory {
 
 	override fun onCreate() {
 		super.onCreate()
+		// First, before any activity exists: the saved theme comes from the SharedPreferences mirror,
+		// so the very first frame is already drawn in the right mode.
+		ThemeMode.saved(this).apply()
 		val config = LogConfiguration.Builder().logLevel(LogLevel.ALL).tag("Reaktions").build()
 		val filePrinter = FilePrinter.Builder(File(filesDir, "logs").path)
 			.fileNameGenerator(DateFileNameGenerator())
 			.build()
 		XLog.init(config, AndroidPrinter(true), filePrinter)
+
+		SettingsStore.init(this)
+		cleanLeftovers()
 	}
 
 	// The keyboard shares RAM with whatever app is on screen, so keep the bitmap cache modest.
+	/** Removes temporary files that older versions left in the cache folder. */
+	private fun cleanLeftovers() {
+		Thread {
+			cacheDir.listFiles { f -> f.name.startsWith("trim_") }?.forEach { it.delete() }
+		}.apply { isDaemon = true }.start()
+	}
+
 	override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
 		.memoryCache { MemoryCache.Builder(this).maxSizePercent(0.10).build() }
 		.crossfade(false)

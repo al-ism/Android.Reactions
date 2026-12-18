@@ -7,6 +7,6 @@ import android.content.SharedPreferences
 fun defaultPrefs(context: Context): SharedPreferences =
 	context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
 
-/** Preferences mirrored to `reaktions_settings.json` in the root folder. */
+/** Preferences mirror; the durable copy is written by [SettingsStore]. */
 fun backupPrefs(context: Context): SharedPreferences =
 	context.getSharedPreferences("backup_prefs", Context.MODE_PRIVATE)

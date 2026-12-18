@@ -16,11 +16,14 @@ import android.widget.SeekBar
 import android.widget.SeekBar.OnSeekBarChangeListener
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.elvishew.xlog.XLog
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
+import com.fredhappyface.ewesticker.utilities.SettingsStore
 import com.fredhappyface.ewesticker.utilities.StickerImporter
+import com.fredhappyface.ewesticker.utilities.ThemeMode
 import com.fredhappyface.ewesticker.utilities.Toaster
 import com.fredhappyface.ewesticker.utilities.backupPrefs
 import com.fredhappyface.ewesticker.utilities.defaultPrefs
@@ -65,6 +68,8 @@ class MainActivity : AppCompatActivity() {
 		} catch (_: PackageManager.NameNotFoundException) {
 		}
 
+		bindThemeButton()
+
 		versionText.text = version
 		XLog.i("Version: $version")
 	}
@@ -89,6 +94,30 @@ class MainActivity : AppCompatActivity() {
 		toggle(findViewById(R.id.insensitive_sort), "insensitiveSort", false) {}
 		toggle(findViewById(R.id.pngFallback), "isPngFallback", true) {}
 		isApplyingSettings = false
+	}
+
+	private fun bindThemeButton() {
+		val button = findViewById<Button>(R.id.themeModeBtn)
+		val labels = arrayOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark)
+		fun refreshLabel() {
+			button.text = getString(
+				R.string.theme_mode_label,
+				getString(labels[ThemeMode.saved(this).ordinal]),
+			)
+		}
+		refreshLabel()
+		button.setOnClickListener {
+			AlertDialog.Builder(this)
+				.setTitle(R.string.theme_mode_title)
+				.setSingleChoiceItems(
+					labels.map { getString(it) }.toTypedArray(),
+					ThemeMode.saved(this).ordinal,
+				) { dialog, which ->
+					dialog.dismiss()
+					ThemeMode.set(applicationContext, ThemeMode.entries[which])
+				}
+				.show()
+		}
 	}
 
 	private fun refreshOptionControlsFromPrefs() {
@@ -122,9 +151,7 @@ class MainActivity : AppCompatActivity() {
 	}
 
 	private fun persistSettingsBackupAsync() {
-		lifecycleScope.launch(Dispatchers.IO) {
-			MediaStorageManager.saveSettingsBackup(baseContext)
-		}
+		SettingsStore.requestSave(applicationContext)
 	}
 
 	private val chooseDirResultLauncher =
@@ -146,6 +173,7 @@ class MainActivity : AppCompatActivity() {
 				editor.putString("recentCache", "")
 				editor.putString("compatCache", "")
 				editor.apply()
+				SettingsStore.requestSave(applicationContext)
 				refreshStickerDirPath()
 
 				lifecycleScope.launch(Dispatchers.IO) {
@@ -239,7 +267,7 @@ class MainActivity : AppCompatActivity() {
 		lifecycleScope.launch(Dispatchers.IO) {
 			val totalStickers =
 				StickerImporter(baseContext, toaster, progressBar).importStickers(stickerDirPath)
-			MediaStorageManager.saveSettingsBackup(baseContext)
+			SettingsStore.recordSynced(applicationContext)
 
 			withContext(Dispatchers.Main) {
 				if (toaster.messages.size > 0) {
@@ -250,6 +278,7 @@ class MainActivity : AppCompatActivity() {
 
 				val editor = sharedPreferences.edit()
 				editor.putInt("numStickersImported", totalStickers)
+				editor.putString("lastUpdateDate", Calendar.getInstance().time.toString())
 				editor.putLong("libraryVersion", System.currentTimeMillis())
 				editor.apply()
 				refreshStickerDirPath()

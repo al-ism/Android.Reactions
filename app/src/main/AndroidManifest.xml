@@ -40,12 +40,6 @@
 			android:taskAffinity=""
 			android:theme="@style/AppTheme.Transparent" />
 		<activity
-			android:name=".MediaTrimActivity"
-			android:excludeFromRecents="true"
-			android:exported="false"
-			android:label="@string/trim_media_title"
-			android:windowSoftInputMode="adjustResize" />
-		<activity
 			android:name=".ShareImportActivity"
 			android:exported="true"
 			android:label="@string/share_import_title"

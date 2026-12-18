@@ -8,8 +8,6 @@ import com.elvishew.xlog.XLog
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 object MediaStorageManager {
 	private const val BUFFER_SIZE = 64 * 1024
@@ -142,38 +140,24 @@ object MediaStorageManager {
 		return null
 	}
 
+	/**
+	 * Best-effort copy of the settings into the visible root folder, so they can be restored after a
+	 * reinstall. SAF has no atomic replace, so the new content goes into a `.tmp` document first and
+	 * only then replaces the old one. A killed save leaves the `.tmp`, which restore also accepts.
+	 */
 	fun saveSettingsBackup(context: Context, rootTreeUri: Uri? = getSavedTreeUri(context)): Boolean {
 		if (rootTreeUri == null) return false
 		val rootDoc = DocumentFile.fromTreeUri(context, rootTreeUri) ?: return false
 		if (!rootDoc.canWrite()) return false
 
-		val prefs = backupPrefs(context)
-		val json = JSONObject().apply {
-			put("version", 1)
-			put("showBackButton", prefs.getBoolean("showBackButton", true))
-			put("showSearchButton", prefs.getBoolean("showSearchButton", true))
-			put("vibrate", prefs.getBoolean("vibrate", true))
-			put("vertical", prefs.getBoolean("vertical", false))
-			put("restoreOnClose", prefs.getBoolean("restoreOnClose", false))
-			put("scroll", prefs.getBoolean("scroll", false))
-			put("insensitiveSort", prefs.getBoolean("insensitiveSort", false))
-			put("isPngFallback", prefs.getBoolean("isPngFallback", true))
-			put("iconsPerX", prefs.getInt("iconsPerX", 3))
-			put("iconSize", prefs.getInt("iconSize", 80))
-		}
-
+		val tmpName = SETTINGS_FILE_NAME + ".tmp"
 		return try {
-			val doc = rootDoc.findFile(SETTINGS_FILE_NAME)
-				?: rootDoc.createFile("application/octet-stream", SETTINGS_FILE_NAME)
-				?: return false
-			val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
-			val stream = try {
-				context.contentResolver.openOutputStream(doc.uri, "wt")
-			} catch (_: Exception) {
-				context.contentResolver.openOutputStream(doc.uri)
-			} ?: return false
-			stream.use { it.write(bytes) }
-			true
+			val bytes = SettingsStore.buildJson(context).toString(2).toByteArray(Charsets.UTF_8)
+			rootDoc.findFile(tmpName)?.delete()
+			val tmpDoc = rootDoc.createFile("application/octet-stream", tmpName) ?: return false
+			context.contentResolver.openOutputStream(tmpDoc.uri, "wt")?.use { it.write(bytes) } ?: return false
+			rootDoc.findFile(SETTINGS_FILE_NAME)?.delete()
+			tmpDoc.renameTo(SETTINGS_FILE_NAME)
 		} catch (e: Exception) {
 			XLog.e("Failed saving $SETTINGS_FILE_NAME", e)
 			false
@@ -183,26 +167,21 @@ object MediaStorageManager {
 	fun restoreSettingsBackupIfPresent(context: Context, rootTreeUri: Uri? = getSavedTreeUri(context)): Boolean {
 		if (rootTreeUri == null) return false
 		val rootDoc = DocumentFile.fromTreeUri(context, rootTreeUri) ?: return false
-		val doc = rootDoc.findFile(SETTINGS_FILE_NAME) ?: return false
-		if (!doc.isFile) return false
+
+		fun read(name: String): org.json.JSONObject? {
+			val doc = rootDoc.findFile(name)?.takeIf { it.isFile } ?: return null
+			val raw = context.contentResolver.openInputStream(doc.uri)
+				?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: return null
+			return SettingsStore.parse(raw)
+		}
 
 		return try {
-			val raw = context.contentResolver.openInputStream(doc.uri)?.bufferedReader(Charsets.UTF_8)?.use {
-				it.readText()
-			} ?: return false
-			val json = JSONObject(raw)
+			val json = read(SETTINGS_FILE_NAME) ?: read("$SETTINGS_FILE_NAME.tmp") ?: return false
 			val editor = backupPrefs(context).edit()
-			if (json.has("showBackButton")) editor.putBoolean("showBackButton", json.getBoolean("showBackButton"))
-			if (json.has("showSearchButton")) editor.putBoolean("showSearchButton", json.getBoolean("showSearchButton"))
-			if (json.has("vibrate")) editor.putBoolean("vibrate", json.getBoolean("vibrate"))
-			if (json.has("vertical")) editor.putBoolean("vertical", json.getBoolean("vertical"))
-			if (json.has("restoreOnClose")) editor.putBoolean("restoreOnClose", json.getBoolean("restoreOnClose"))
-			if (json.has("scroll")) editor.putBoolean("scroll", json.getBoolean("scroll"))
-			if (json.has("insensitiveSort")) editor.putBoolean("insensitiveSort", json.getBoolean("insensitiveSort"))
-			if (json.has("isPngFallback")) editor.putBoolean("isPngFallback", json.getBoolean("isPngFallback"))
-			if (json.has("iconsPerX")) editor.putInt("iconsPerX", json.getInt("iconsPerX").coerceIn(2, 6))
-			if (json.has("iconSize")) editor.putInt("iconSize", json.getInt("iconSize").coerceIn(40, 160))
+			SettingsStore.applyPreferences(json, editor)
 			editor.apply()
+			ThemeMode.saved(context).apply()
+			SettingsStore.requestSave(context)
 			true
 		} catch (e: Exception) {
 			XLog.e("Failed restoring $SETTINGS_FILE_NAME", e)
@@ -425,88 +404,6 @@ object MediaStorageManager {
 		}
 	}
 
-	/**
-	 * Stores an edited copy of [originalFile] inside the library.
-	 *
-	 * The data is written to a hidden temporary file first and then moved into place, so a failed
-	 * write can never damage the original when replacing. The result says whether the visible
-	 * root folder could be updated too, so callers can tell the user instead of silently losing it.
-	 */
-	fun saveEditedFile(
-		context: Context,
-		originalFile: File,
-		editedTempFile: File,
-		replaceOriginal: Boolean,
-	): Result<SavedEdit> {
-		val internalRoot = getInternalRoot(context)
-		val parentDir = originalFile.parentFile
-			?: return Result.failure(IOException("Invalid parent folder"))
-		val parentRelPath = try {
-			getRelativePath(internalRoot, parentDir)
-		} catch (_: Exception) {
-			""
-		}
-
-		val targetInternal: File = if (replaceOriginal) {
-			originalFile
-		} else {
-			val base = originalFile.nameWithoutExtension
-			val ext = originalFile.extension
-			val proposed = if (ext.isNotEmpty()) "${base}_trim.$ext" else "${base}_trim"
-			File(parentDir, resolveUniqueName(parentDir, proposed))
-		}
-
-		val partial = File(parentDir, ".${targetInternal.name}.part")
-		try {
-			editedTempFile.inputStream().buffered(BUFFER_SIZE).use { input ->
-				partial.outputStream().buffered(BUFFER_SIZE).use { output ->
-					input.copyTo(output)
-				}
-			}
-			if (partial.length() == 0L) throw IOException("Edited file is empty")
-			Files.move(partial.toPath(), targetInternal.toPath(), StandardCopyOption.REPLACE_EXISTING)
-		} catch (e: IOException) {
-			partial.delete()
-			return Result.failure(e)
-		}
-
-		val mirrored = mirrorToVisibleFolder(context, parentRelPath, targetInternal, replaceOriginal)
-		bumpLibraryVersion(context)
-		return Result.success(SavedEdit(targetInternal, mirrored))
-	}
-
-	/** Returns true when there is nothing to mirror or the visible folder now holds [file]. */
-	private fun mirrorToVisibleFolder(
-		context: Context,
-		relativeDir: String,
-		file: File,
-		overwrite: Boolean,
-	): Boolean {
-		val treeUri = getSavedTreeUri(context) ?: return true
-		val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
-		if (rootDoc == null || !rootDoc.canWrite()) {
-			XLog.w("Visible root folder is not writable; '${file.name}' exists only inside the app")
-			return false
-		}
-		val destDir = getOrCreateDocumentDir(rootDoc, relativeDir) ?: return false
-		val existing = destDir.findFile(file.name)
-		val doc = if (overwrite && existing != null) {
-			existing
-		} else {
-			destDir.createFile("application/octet-stream", file.name) ?: return false
-		}
-		return try {
-			// "wt" truncates; plain "w" may leave old bytes behind on some providers.
-			context.contentResolver.openOutputStream(doc.uri, "wt")?.use { out ->
-				file.inputStream().buffered(BUFFER_SIZE).use { it.copyTo(out) }
-				true
-			} ?: false
-		} catch (e: IOException) {
-			XLog.e("Could not sync edited file to visible folder", e)
-			false
-		}
-	}
-
 	fun importLocalFileToFolder(
 		context: Context,
 		sourceFile: File,
@@ -690,6 +587,3 @@ object MediaStorageManager {
 		return "${base}_$counter$ext"
 	}
 }
-
-/** Outcome of [MediaStorageManager.saveEditedFile]. */
-class SavedEdit(val file: File, val mirroredToVisibleFolder: Boolean)

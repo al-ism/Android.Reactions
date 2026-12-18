@@ -1,6 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from the Reaktions icon palette (navy #131A2C, mint #00E5B8, coral #FF5436). -->
 <resources>
-	<color name="accent">#0b7f7e</color>
+	<color name="md_primary">#006b55</color>
+	<color name="md_on_primary">#ffffff</color>
+	<color name="md_primary_container">#42fecf</color>
+	<color name="md_on_primary_container">#002118</color>
+	<color name="md_secondary">#4b635a</color>
+	<color name="md_on_secondary">#ffffff</color>
+	<color name="md_secondary_container">#cee9dd</color>
+	<color name="md_on_secondary_container">#072019</color>
+	<color name="md_tertiary">#944839</color>
+	<color name="md_on_tertiary">#ffffff</color>
+	<color name="md_tertiary_container">#ffdad3</color>
+	<color name="md_on_tertiary_container">#3c0701</color>
+	<color name="md_error">#ba1a1a</color>
+	<color name="md_on_error">#ffffff</color>
+	<color name="md_error_container">#ffdad6</color>
+	<color name="md_on_error_container">#410002</color>
+	<color name="md_background">#faf8ff</color>
+	<color name="md_on_background">#1a1b21</color>
+	<color name="md_surface">#faf8ff</color>
+	<color name="md_on_surface">#1a1b21</color>
+	<color name="md_surface_variant">#dfe2f2</color>
+	<color name="md_on_surface_variant">#424654</color>
+	<color name="md_outline">#737785</color>
+	<color name="md_outline_variant">#c3c6d6</color>
+	<color name="md_surface_dim">#dad9e0</color>
+	<color name="md_surface_bright">#faf8ff</color>
+	<color name="md_surface_container_lowest">#ffffff</color>
+	<color name="md_surface_container_low">#f4f3fa</color>
+	<color name="md_surface_container">#eeedf4</color>
+	<color name="md_surface_container_high">#e8e7ef</color>
+	<color name="md_surface_container_highest">#e2e2e9</color>
+	<color name="md_inverse_surface">#2f3036</color>
+	<color name="md_inverse_on_surface">#f1f0f7</color>
+	<color name="md_inverse_primary">#00e0b4</color>
+
+	<!-- Short names used throughout the app. -->
+	<color name="bg">@color/md_surface</color>
+	<color name="bg2">@color/md_surface_container</color>
+	<color name="fg">@color/md_on_surface</color>
+	<color name="fg_muted">@color/md_on_surface_variant</color>
+	<color name="accent">@color/md_primary</color>
+	<color name="onAccent">@color/md_on_primary</color>
 	<color name="transparent">#0000</color>
-	<color name="onAccent">#ffffff</color>
 </resources>
