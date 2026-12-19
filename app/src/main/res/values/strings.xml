@@ -16,6 +16,20 @@
 		<item quantity="one">%d item</item>
 		<item quantity="other">%d items</item>
 	</plurals>
+	<plurals name="library_warning_count">
+		<item quantity="one">%d file in Stickers needs attention</item>
+		<item quantity="other">%d files in Stickers need attention</item>
+	</plurals>
+	<string name="warning_panel_title">Stickers folder</string>
+	<string name="warn_title_video">Videos</string>
+	<string name="warn_title_audio">Audio files</string>
+	<string name="warn_title_not_image">Not sticker formats</string>
+	<string name="warn_title_mismatch">Wrong file extension</string>
+	<string name="warn_title_empty">Empty files</string>
+	<string name="warn_title_unreadable">Damaged images</string>
+	<string name="warn_title_unsupported">Unsupported types</string>
+	<string name="warn_detail_mismatch">%1$s content, named .%2$s</string>
+	<string name="warn_more">+%d more</string>
 	<string name="about_version">Version %1$s</string>
 	<string name="prefs_appearance">Appearance</string>
 	<string name="prefs_tiles">Tiles</string>
@@ -70,6 +84,7 @@
 	<string name="imported_031">Limit reached: more than %1$d items found.</string>
 	<string name="imported_032">Limit reached: more than %1$d items in %2$s.</string>
 	<string name="imported_033">Skipped unsupported file (%1$s): %2$s/%3$s</string>
+	<string name="imported_035">Couldn\'t read the root folder</string>
 	<string name="imported_034">No root folder selected.</string>
 	<string name="fallback_041">Failed to convert media file.</string>
 

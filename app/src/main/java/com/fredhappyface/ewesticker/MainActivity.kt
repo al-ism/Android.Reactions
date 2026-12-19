@@ -5,17 +5,23 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
+import android.util.TypedValue
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.elvishew.xlog.XLog
+import com.fredhappyface.ewesticker.utilities.LibraryWarnings
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
+import com.fredhappyface.ewesticker.utilities.MediaValidator
 import com.fredhappyface.ewesticker.utilities.SettingsStore
 import com.fredhappyface.ewesticker.utilities.StickerImporter
 import com.fredhappyface.ewesticker.utilities.Toaster
@@ -30,6 +36,10 @@ import java.text.DateFormat
 import java.util.Date
 
 class MainActivity : AppCompatActivity() {
+	companion object {
+		private const val MAX_WARNINGS_SHOWN = 100
+	}
+
 	private lateinit var sharedPreferences: SharedPreferences
 	private lateinit var toaster: Toaster
 	private var importing = false
@@ -175,8 +185,88 @@ class MainActivity : AppCompatActivity() {
 		}
 	}
 
+	/** What is wrong with files in the Stickers folder, grouped by problem. */
+	fun showWarnings(ignoredView: View) {
+		val warnings = LibraryWarnings.load(this)
+		if (warnings.isEmpty()) return
+		val density = resources.displayMetrics.density
+		fun dp(value: Int) = (value * density).toInt()
+
+		val content = LinearLayout(this).apply {
+			orientation = LinearLayout.VERTICAL
+			setPadding(dp(24), dp(4), dp(24), dp(8))
+		}
+		warnings.groupBy { it.status }.toSortedMap().forEach { (status, items) ->
+			content.addView(
+				TextView(this).apply {
+					text = "${warningTitle(status)} (${items.size})"
+					setTextColor(getColor(R.color.accent))
+					setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+					setTypeface(typeface, Typeface.BOLD)
+					setPadding(0, dp(12), 0, dp(4))
+				},
+			)
+			items.take(MAX_WARNINGS_SHOWN).forEach { warning ->
+				content.addView(
+					TextView(this).apply {
+						text = warning.path
+						setTextColor(getColor(R.color.fg))
+						setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+						setPadding(0, dp(3), 0, 0)
+					},
+				)
+				if (status == MediaValidator.MISMATCH) {
+					content.addView(
+						TextView(this).apply {
+							text = getString(
+								R.string.warn_detail_mismatch,
+								warning.detail,
+								warning.path.substringAfterLast('.', ""),
+							)
+							setTextColor(getColor(R.color.fg_muted))
+							setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+						},
+					)
+				}
+			}
+			if (items.size > MAX_WARNINGS_SHOWN) {
+				content.addView(
+					TextView(this).apply {
+						text = getString(R.string.warn_more, items.size - MAX_WARNINGS_SHOWN)
+						setTextColor(getColor(R.color.fg_muted))
+						setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+						setPadding(0, dp(3), 0, 0)
+					},
+				)
+			}
+		}
+
+		MaterialAlertDialogBuilder(this)
+			.setTitle(R.string.warning_panel_title)
+			.setView(ScrollView(this).apply { addView(content) })
+			.setPositiveButton(android.R.string.ok, null)
+			.show()
+	}
+
+	private fun warningTitle(status: Int): String = getString(
+		when (status) {
+			MediaValidator.VIDEO -> R.string.warn_title_video
+			MediaValidator.AUDIO -> R.string.warn_title_audio
+			MediaValidator.NOT_IMAGE -> R.string.warn_title_not_image
+			MediaValidator.MISMATCH -> R.string.warn_title_mismatch
+			MediaValidator.EMPTY -> R.string.warn_title_empty
+			MediaValidator.UNREADABLE -> R.string.warn_title_unreadable
+			else -> R.string.warn_title_unsupported
+		},
+	)
+
 	/** Folder, last-synced time (device local time) and item count, in plain language. */
 	private fun refreshLibraryInfo() {
+		val warnings = LibraryWarnings.load(this)
+		findViewById<View>(R.id.warningRow).visibility = if (warnings.isEmpty()) View.GONE else View.VISIBLE
+		findViewById<TextView>(R.id.warningText).text =
+			resources.getQuantityString(R.plurals.library_warning_count, warnings.size, warnings.size)
+
 		val path = sharedPreferences.getString("stickerDirPath", null)
 		findViewById<TextView>(R.id.stickerPackInfoPath).text =
 			if (path != null) Utils.friendlyTreePath(path) else getString(R.string.update_sticker_pack_info_path)

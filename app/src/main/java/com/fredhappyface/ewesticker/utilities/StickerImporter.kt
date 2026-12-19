@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import androidx.documentfile.provider.DocumentFile
 import com.elvishew.xlog.XLog
 import com.fredhappyface.ewesticker.R
 import com.google.android.material.progressindicator.LinearProgressIndicator
@@ -15,6 +14,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -27,15 +28,9 @@ class StickerImporter(
 	private val toaster: Toaster,
 	private val progressBar: LinearProgressIndicator,
 ) {
-	private data class WalkedFile(val doc: DocumentFile, val relativeFolder: String)
-
-	private val packSizes = ConcurrentHashMap<String, AtomicInteger>()
-	private val detectedStickers = AtomicInteger(0)
-	private val totalStickers = AtomicInteger(0)
-	private val discoveredFolders = mutableSetOf<String>()
+	private class Planned(val item: SourceFile, val relPath: String, val inStickers: Boolean)
 
 	private val mainHandler = Handler(Looper.getMainLooper())
-
 	private val completed = AtomicInteger(0)
 	private val lastShownPercent = AtomicInteger(-1)
 
@@ -56,141 +51,181 @@ class StickerImporter(
 		}
 	}
 
+	private suspend fun showIndeterminate() = withContext(Dispatchers.Main) {
+		progressBar.isIndeterminate = true
+		progressBar.show()
+	}
+
+	private suspend fun finishProgress() {
+		val determinate = withContext(Dispatchers.Main) {
+			if (!progressBar.isIndeterminate) progressBar.setProgressCompat(100, true)
+			!progressBar.isIndeterminate
+		}
+		if (determinate) delay(250) // let the bar finish filling before it fades out
+		withContext(Dispatchers.Main) { progressBar.hide() }
+	}
+
+	/**
+	 * Brings the app's private copy of the library in line with the root folder, touching only what
+	 * changed: new and modified files are copied and checked, deleted ones are removed, and
+	 * everything else is skipped. Returns the number of media files now in the library.
+	 */
 	suspend fun importStickers(stickerDirPath: String): Int {
 		XLog.i("Refreshing media library...")
 		val internalRoot = MediaStorageManager.getInternalRoot(context)
-		internalRoot.deleteRecursively()
-
 		val treeUri = Uri.parse(stickerDirPath)
 		MediaStorageManager.ensureCategoryDirectories(context, treeUri)
-
-		withContext(Dispatchers.Main) {
-			progressBar.isIndeterminate = true
-			progressBar.show()
-		}
+		showIndeterminate()
 
 		XLog.i("Walking $stickerDirPath...")
-		val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
-		val leafNodes = fileWalk(rootDoc)
-
-		for (folder in discoveredFolders) {
-			File(internalRoot, folder).mkdirs()
+		val walked = try {
+			withContext(Dispatchers.IO) { SafWalker.walk(context, treeUri, MAX_FILES) }
+		} catch (e: Exception) {
+			// Never delete anything when the folder could not be read.
+			XLog.e("Could not read the root folder", e)
+			toaster.setMessage(context.getString(R.string.imported_035))
+			withContext(Dispatchers.Main) { progressBar.hide() }
+			return MediaStorageManager.countInternalMediaFiles(context)
 		}
 
-		if (leafNodes.size > MAX_FILES) {
+		if (walked.files.size > MAX_FILES) {
 			XLog.w("Found more than $MAX_FILES items, notify user")
 			toaster.setMessage(context.getString(R.string.imported_031, MAX_FILES))
 		}
 
-		withContext(Dispatchers.Main) {
-			progressBar.isIndeterminate = false
-			progressBar.setProgressCompat(0, false)
-		}
+		val cache = LibraryCache.load(context)
+		val expected = HashSet<String>()
+		val warnings = ArrayList<LibraryWarning>()
+		val toCopy = ArrayList<Planned>()
+		val packSizes = HashMap<String, Int>()
 
-		val toCopy = leafNodes.take(MAX_FILES)
-		withContext(Dispatchers.IO) {
-			toCopy.map { item ->
-				async {
-					importSticker(item)
-					reportProgress(toCopy.size)
+		for (item in walked.files.take(MAX_FILES)) {
+			if (Utils.isIgnoredFile(item.name)) continue
+			val folder = item.relFolder.ifBlank { Utils.defaultCategoryForMime(item.mime, item.name) }
+			val inStickers = folder == "stickers" || folder.startsWith("stickers/")
+
+			if (!Utils.isSupportedFile(item.name, item.mime)) {
+				XLog.w("'$folder/${item.name}' is not a supported format (${item.mime})")
+				if (inStickers) {
+					warnings += LibraryWarning("$folder/${item.name}", MediaValidator.UNSUPPORTED, "")
+				} else {
+					toaster.setMessage(
+						context.getString(R.string.imported_033, item.mime ?: "unknown", folder, item.name),
+					)
 				}
-			}.awaitAll()
+				continue
+			}
+
+			val count = (packSizes[folder] ?: 0) + 1
+			packSizes[folder] = count
+			if (count > MAX_PACK_SIZE) {
+				if (count == MAX_PACK_SIZE + 1) {
+					XLog.w("Found more than $MAX_PACK_SIZE items in '$folder'")
+					toaster.setMessage(context.getString(R.string.imported_032, MAX_PACK_SIZE, folder))
+				}
+				continue
+			}
+
+			val relPath = "$folder/${item.name}"
+			expected += relPath
+			val cached = cache[relPath]
+			val dest = File(internalRoot, relPath)
+			val unchanged = cached != null && item.size >= 0 && item.lastModified > 0 &&
+				cached.size == item.size && cached.mtime == item.lastModified &&
+				dest.isFile && dest.length() == item.size
+
+			if (unchanged && cached != null) {
+				if (inStickers && cached.status != MediaValidator.OK) {
+					warnings += LibraryWarning(relPath, cached.status, cached.detail)
+				}
+			} else {
+				toCopy += Planned(item, relPath, inStickers)
+			}
 		}
 
-		withContext(Dispatchers.Main) {
-			progressBar.setProgressCompat(100, true)
+		withContext(Dispatchers.IO) {
+			for (folder in walked.folders) File(internalRoot, folder).mkdirs()
 		}
-		delay(250) // let the bar finish filling before it fades out
-		withContext(Dispatchers.Main) {
-			progressBar.hide()
-		}
+		XLog.i("${expected.size} items, ${toCopy.size} new or changed")
 
-		XLog.i("Copied ${totalStickers.get()} / ${detectedStickers.get()}")
-		return totalStickers.get()
+		val failed = ConcurrentHashMap.newKeySet<String>()
+		val flagged = ConcurrentHashMap<String, LibraryWarning>()
+		if (toCopy.isNotEmpty()) {
+			withContext(Dispatchers.Main) {
+				progressBar.isIndeterminate = false
+				progressBar.setProgressCompat(0, false)
+			}
+			withContext(Dispatchers.IO) {
+				toCopy.map { planned ->
+					async {
+						copyAndCheck(planned, internalRoot, cache, failed, flagged)
+						reportProgress(toCopy.size)
+					}
+				}.awaitAll()
+			}
+		}
+		warnings += flagged.values
+
+		withContext(Dispatchers.IO) {
+			removeStale(internalRoot, expected, walked.folders)
+			cache.retainOnly(expected)
+			cache.save(context)
+			LibraryWarnings.save(context, warnings.sortedBy { it.path.lowercase() })
+		}
+		finishProgress()
+
+		val total = expected.size - failed.size
+		XLog.i("Library now holds $total items (${warnings.size} warnings)")
+		return total
 	}
 
-	private suspend fun importSticker(item: WalkedFile) {
-		val sticker = item.doc
-		val fileName = sticker.name ?: return
-		if (Utils.isIgnoredFile(fileName)) {
-			return
-		}
-
-		val targetFolder = item.relativeFolder.ifBlank {
-			Utils.defaultCategoryForMime(sticker.type, fileName)
-		}
-
-		if (!Utils.isSupportedFile(fileName, sticker.type)) {
-			XLog.w("'$targetFolder/$fileName' is not a supported format (${sticker.type})")
-			toaster.setMessage(
-				context.getString(
-					R.string.imported_033,
-					sticker.type ?: "unknown",
-					targetFolder,
-					fileName,
-				),
-			)
-			return
-		}
-
-		val count = packSizes.computeIfAbsent(targetFolder) { AtomicInteger(0) }.incrementAndGet()
-		if (count > MAX_PACK_SIZE) {
-			XLog.w("Found more than $MAX_PACK_SIZE items in '$targetFolder'")
-			toaster.setMessage(context.getString(R.string.imported_032, MAX_PACK_SIZE, targetFolder))
-			return
-		}
-
-		val contentResolver = context.contentResolver
+	private fun copyAndCheck(
+		planned: Planned,
+		internalRoot: File,
+		cache: LibraryCache,
+		failed: MutableSet<String>,
+		flagged: MutableMap<String, LibraryWarning>,
+	) {
+		val dest = File(internalRoot, planned.relPath)
+		val partial = File(dest.parentFile, ".${dest.name}.part")
 		try {
-			val inputStream = contentResolver.openInputStream(sticker.uri)
-			if (inputStream != null) {
-				val destSticker = File(MediaStorageManager.getInternalRoot(context), "$targetFolder/$fileName")
-				destSticker.parentFile?.mkdirs()
+			dest.parentFile?.mkdirs()
+			val input = context.contentResolver.openInputStream(planned.item.uri)
+				?: throw IOException("Could not open ${planned.relPath}")
+			input.buffered(BUFFER_SIZE).use { source ->
+				partial.outputStream().buffered(BUFFER_SIZE).use { source.copyTo(it) }
+			}
+			Files.move(partial.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
 
-				withContext(Dispatchers.IO) {
-					inputStream.buffered(BUFFER_SIZE).use { input ->
-						destSticker.outputStream().buffered(BUFFER_SIZE).use { output ->
-							input.copyTo(output)
-						}
-					}
-				}
-				totalStickers.incrementAndGet()
+			val result = if (planned.inStickers) MediaValidator.validateSticker(dest) else MediaValidator.Result(MediaValidator.OK)
+			cache[planned.relPath] = LibraryCache.Entry(
+				planned.item.size.takeIf { it >= 0 } ?: dest.length(),
+				planned.item.lastModified,
+				result.status,
+				result.detail,
+			)
+			if (result.status != MediaValidator.OK) {
+				flagged[planned.relPath] = LibraryWarning(planned.relPath, result.status, result.detail)
 			}
 		} catch (e: IOException) {
-			XLog.e("IOException when copying '$targetFolder/$fileName'!")
+			partial.delete()
+			failed += planned.relPath
+			XLog.e("IOException when copying '${planned.relPath}'!")
 			XLog.e(e)
 		}
 	}
 
-	private fun fileWalk(rootNode: DocumentFile?): List<WalkedFile> {
-		val leafNodes = mutableListOf<WalkedFile>()
-		val stack = ArrayDeque<Pair<DocumentFile, String>>()
-
-		if (rootNode != null) {
-			stack.addLast(rootNode to "")
-		}
-
-		while (stack.isNotEmpty() && leafNodes.size < MAX_FILES + 1) {
-			val (currentDir, currentRelPath) = stack.removeLast()
-
-			currentDir.listFiles().forEach { child ->
-				val childName = child.name ?: return@forEach
-				if (childName.startsWith(".") || childName == "__compatSticker__") {
-					return@forEach
-				}
-				if (child.isDirectory) {
-					val nextRel = if (currentRelPath.isEmpty()) childName else "$currentRelPath/$childName"
-					discoveredFolders.add(nextRel)
-					stack.addLast(child to nextRel)
-				} else if (child.isFile) {
-					leafNodes.add(WalkedFile(child, currentRelPath))
-					detectedStickers.incrementAndGet()
-					if (leafNodes.size > MAX_FILES) {
-						return leafNodes
-					}
-				}
+	/** Deletes private copies of files that were removed from the root folder, and empty folders. */
+	private fun removeStale(internalRoot: File, expected: Set<String>, folders: Set<String>) {
+		internalRoot.walkBottomUp().forEach { file ->
+			if (file == internalRoot) return@forEach
+			val rel = file.relativeTo(internalRoot).invariantSeparatorsPath
+			if (rel == SEND_CACHE_DIR || rel.startsWith("$SEND_CACHE_DIR/")) return@forEach
+			if (file.isFile) {
+				if (rel !in expected) file.delete()
+			} else if (file.isDirectory && rel !in folders && rel !in Utils.CATEGORIES) {
+				file.delete() // only succeeds when the folder is empty
 			}
 		}
-		return leafNodes
 	}
 }
