@@ -10,11 +10,7 @@
 	<string name="update_sticker_pack_heading">स्टिकर पैक अपडेट करें</string>
     <string name="update_sticker_pack_button">स्टिकर स्रोत निर्दिष्ट करें</string>
     <string name="reload_sticker_pack_button">स्टिकर्स को पुनः लोड करें</string>
-    <string name="update_sticker_pack_info_path_lbl">- पथ:</string>
     <string name="update_sticker_pack_info_path">सेट नहीं हुआ</string>
-    <string name="update_sticker_pack_info_date_lbl">- तारीख:</string>
-    <string name="update_sticker_pack_info_date">कभी नहीं</string>
-    <string name="update_sticker_pack_info_total_lbl">- कुल:</string>
     <!-- Options -->
 	<string name="options_heading">विकल्प</string>
     <string name="options_show_back_button">नैविगेशन बार में बैक बटन दिखाएं</string>

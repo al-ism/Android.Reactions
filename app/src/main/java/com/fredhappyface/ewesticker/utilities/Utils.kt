@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.LruCache
 import android.webkit.MimeTypeMap
 import java.io.File
@@ -133,6 +135,29 @@ object Utils {
 			resolved.startsWith("video/") -> "video"
 			resolved == "image/gif" -> "gifs"
 			else -> "stickers"
+		}
+	}
+
+	/**
+	 * Turns a SAF tree URI into something readable: `content://…/tree/primary%3AReaktions` becomes
+	 * `Reaktions`, and a folder on a memory card becomes `SD Card/Reaktions`.
+	 */
+	fun friendlyTreePath(raw: String): String {
+		val uri = Uri.parse(raw)
+		val docId = try {
+			DocumentsContract.getTreeDocumentId(uri)
+		} catch (_: Exception) {
+			null
+		}
+		if (docId.isNullOrEmpty()) return Uri.decode(raw)
+
+		val volume = docId.substringBefore(':')
+		val path = if (docId.contains(':')) docId.substringAfter(':') else ""
+		return when {
+			uri.authority != "com.android.externalstorage.documents" -> docId
+			volume.equals("primary", ignoreCase = true) -> path.ifEmpty { "Internal storage" }
+			volume.equals("home", ignoreCase = true) -> path.ifEmpty { "Documents" }
+			else -> if (path.isEmpty()) "SD Card" else "SD Card/$path"
 		}
 	}
 

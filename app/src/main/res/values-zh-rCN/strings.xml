@@ -11,11 +11,7 @@
 	<string name="update_sticker_pack_heading">更新贴纸包</string>
     <string name="update_sticker_pack_button">选择贴纸源目录</string>
     <string name="reload_sticker_pack_button">重新加载贴纸</string>
-    <string name="update_sticker_pack_info_path_lbl">- 路径:</string>
     <string name="update_sticker_pack_info_path">未设置</string>
-    <string name="update_sticker_pack_info_date_lbl">- 日期:</string>
-    <string name="update_sticker_pack_info_date">从不</string>
-    <string name="update_sticker_pack_info_total_lbl">- 总数:</string>
     <!-- 选项 -->
 	<string name="options_heading">选项</string>
     <string name="options_show_back_button">在导航栏中显示返回按钮</string>

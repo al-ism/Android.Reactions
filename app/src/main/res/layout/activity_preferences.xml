@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent">
+
+	<com.google.android.material.appbar.AppBarLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="@color/accent"
+		android:paddingTop="@dimen/status_bar_padding">
+
+		<com.google.android.material.appbar.MaterialToolbar
+			android:id="@+id/prefsToolbar"
+			android:layout_width="match_parent"
+			android:layout_height="?attr/actionBarSize"
+			android:background="@color/accent"
+			app:navigationIcon="?attr/homeAsUpIndicator"
+			app:navigationIconTint="@color/onAccent"
+			app:title="@string/options_heading"
+			app:titleTextColor="@color/onAccent" />
+	</com.google.android.material.appbar.AppBarLayout>
+
+	<androidx.core.widget.NestedScrollView
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical"
+			android:padding="@dimen/screen_margin">
+
+			<!-- Appearance -->
+			<com.google.android.material.card.MaterialCardView style="@style/card">
+				<LinearLayout
+					style="@style/cardchild"
+					android:orientation="vertical">
+					<TextView
+						style="@style/section_title"
+						android:text="@string/prefs_appearance" />
+					<LinearLayout
+						android:id="@+id/themeRow"
+						style="@style/action_row">
+						<LinearLayout
+							android:layout_width="0dp"
+							android:layout_height="wrap_content"
+							android:layout_weight="1"
+							android:orientation="vertical">
+							<TextView
+								style="@style/row_title"
+								android:text="@string/theme_mode_title" />
+							<TextView
+								android:id="@+id/themeValue"
+								style="@style/row_subtitle" />
+						</LinearLayout>
+					</LinearLayout>
+				</LinearLayout>
+			</com.google.android.material.card.MaterialCardView>
+
+			<!-- Keyboard -->
+			<com.google.android.material.card.MaterialCardView style="@style/card">
+				<LinearLayout
+					style="@style/cardchild"
+					android:orientation="vertical">
+					<TextView
+						style="@style/section_title"
+						android:text="@string/enable_keyboard_heading" />
+					<LinearLayout style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_show_back_button" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/showBackButton"
+							style="@style/switch_widget" />
+					</LinearLayout>
+
+					<LinearLayout style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_show_search_button" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/showSearchButton"
+							style="@style/switch_widget" />
+					</LinearLayout>
+
+					<LinearLayout style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_vibrate" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/vibrate"
+							style="@style/switch_widget" />
+					</LinearLayout>
+
+					<LinearLayout style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_restore_on_close" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/restoreOnClose"
+							style="@style/switch_widget" />
+					</LinearLayout>
+
+					<LinearLayout style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_scroll" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/scroll"
+							style="@style/switch_widget" />
+					</LinearLayout>
+
+					<LinearLayout style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_insensitive_sort" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/insensitive_sort"
+							style="@style/switch_widget" />
+					</LinearLayout>
+
+					<LinearLayout style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_png_fallback" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/pngFallback"
+							style="@style/switch_widget" />
+					</LinearLayout>
+				</LinearLayout>
+			</com.google.android.material.card.MaterialCardView>
+
+			<!-- Tiles -->
+			<com.google.android.material.card.MaterialCardView style="@style/card">
+				<LinearLayout
+					style="@style/cardchild"
+					android:orientation="vertical">
+					<TextView
+						style="@style/section_title"
+						android:text="@string/prefs_tiles" />
+					<LinearLayout style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_vertical" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/vertical"
+							style="@style/switch_widget" />
+					</LinearLayout>
+
+					<LinearLayout
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:orientation="vertical"
+						android:paddingHorizontal="4dp">
+						<LinearLayout
+							android:layout_width="match_parent"
+							android:layout_height="wrap_content"
+							android:minHeight="40dp"
+							android:gravity="center_vertical"
+							android:orientation="horizontal">
+							<TextView
+								style="@style/row_title"
+								android:layout_width="0dp"
+								android:layout_weight="1"
+								android:text="@string/options_icons_per_x_lbl" />
+							<TextView
+								android:id="@+id/iconsPerXLbl"
+								style="@style/row_title"
+								android:layout_width="wrap_content"
+								android:textColor="@color/accent" />
+						</LinearLayout>
+						<SeekBar
+							android:id="@+id/iconsPerXSb"
+							style="@style/seek_bar"
+							android:layout_marginHorizontal="0dp"
+							android:layout_marginTop="0dp"
+							android:max="6"
+							android:min="2"
+							android:progress="4" />
+					</LinearLayout>
+
+					<LinearLayout
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:orientation="vertical"
+						android:paddingHorizontal="4dp">
+						<LinearLayout
+							android:layout_width="match_parent"
+							android:layout_height="wrap_content"
+							android:minHeight="40dp"
+							android:gravity="center_vertical"
+							android:orientation="horizontal">
+							<TextView
+								style="@style/row_title"
+								android:layout_width="0dp"
+								android:layout_weight="1"
+								android:text="@string/options_icon_size_status_lbl" />
+							<TextView
+								android:id="@+id/iconSizeLbl"
+								style="@style/row_title"
+								android:layout_width="wrap_content"
+								android:textColor="@color/accent" />
+						</LinearLayout>
+						<SeekBar
+							android:id="@+id/iconSizeSb"
+							style="@style/seek_bar"
+							android:layout_marginHorizontal="0dp"
+							android:layout_marginTop="0dp"
+							android:max="8"
+							android:min="2"
+							android:progress="4" />
+					</LinearLayout>
+				</LinearLayout>
+			</com.google.android.material.card.MaterialCardView>
+
+			<!-- Export logs -->
+			<com.google.android.material.card.MaterialCardView style="@style/card">
+				<LinearLayout
+					style="@style/cardchild"
+					android:orientation="vertical">
+					<LinearLayout
+						style="@style/action_row"
+						android:onClick="saveLogs">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/logs_button" />
+						<com.google.android.material.button.MaterialButton
+							style="@style/icon_button"
+							android:contentDescription="@string/logs_button"
+							android:onClick="saveLogs"
+							app:icon="@drawable/ic_download" />
+					</LinearLayout>
+				</LinearLayout>
+			</com.google.android.material.card.MaterialCardView>
+		</LinearLayout>
+	</androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

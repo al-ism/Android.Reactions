@@ -14,12 +14,12 @@
 		<com.google.android.material.appbar.CollapsingToolbarLayout
 			android:layout_width="match_parent"
 			android:layout_height="?attr/collapsingToolbarLayoutLargeSize"
-			app:layout_scrollFlags="scroll|exitUntilCollapsed"
 			android:background="@color/accent"
 			app:collapsedTitleTextAppearance="@style/ToolbarTitleTextAppearance"
-			app:expandedTitleTextAppearance="@style/ToolbarTitleTextAppearance"
 			app:collapsedTitleTextColor="@color/onAccent"
+			app:expandedTitleTextAppearance="@style/ToolbarTitleTextAppearance"
 			app:expandedTitleTextColor="@color/onAccent"
+			app:layout_scrollFlags="scroll|exitUntilCollapsed"
 			app:title="  Reaktions">
 
 			<com.google.android.material.appbar.MaterialToolbar
@@ -33,12 +33,14 @@
 	<androidx.core.widget.NestedScrollView
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
+		android:fillViewport="true"
 		app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
 		<LinearLayout
-			style="@style/widthMatchHeightWrap"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
 			android:orientation="vertical"
-			android:padding="@dimen/content_margin">
+			android:padding="@dimen/screen_margin">
 
 			<!-- Keyboard -->
 			<com.google.android.material.card.MaterialCardView style="@style/card">
@@ -47,118 +49,126 @@
 					android:orientation="vertical">
 
 					<TextView
-						style="@style/heading"
+						style="@style/section_title"
 						android:text="@string/enable_keyboard_heading" />
 
-					<Button
-						style="@style/button"
-						android:onClick="enableKeyboard"
-						android:text="@string/enable_keyboard_button"
-						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
+					<LinearLayout
+						style="@style/action_row"
+						android:onClick="enableKeyboard">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/enable_keyboard_button" />
+						<com.google.android.material.button.MaterialButton
+							style="@style/icon_button"
+							android:contentDescription="@string/enable_keyboard_button"
+							android:onClick="enableKeyboard"
+							app:icon="@drawable/ic_build" />
+					</LinearLayout>
+
+					<LinearLayout
+						style="@style/action_row"
+						android:onClick="switchKeyboard">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/switch_keyboard_button" />
+						<com.google.android.material.button.MaterialButton
+							style="@style/icon_button"
+							android:contentDescription="@string/switch_keyboard_button"
+							android:onClick="switchKeyboard"
+							app:icon="@drawable/ic_keyboard" />
+					</LinearLayout>
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
 
-			<!-- Media Library -->
+			<!-- Media library -->
 			<com.google.android.material.card.MaterialCardView style="@style/card">
 				<LinearLayout
 					style="@style/cardchild"
 					android:orientation="vertical">
 
 					<TextView
-						style="@style/heading"
+						style="@style/section_title"
 						android:text="@string/update_sticker_pack_heading" />
 
 					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:layout_marginHorizontal="@dimen/zero"
-						android:orientation="horizontal">
-
-						<TextView
-							style="@style/body_text"
-							android:layout_marginVertical="@dimen/zero"
-							android:text="@string/update_sticker_pack_info_path_lbl" />
-
-						<TextView
-							android:id="@+id/stickerPackInfoPath"
-							style="@style/body_text"
-							android:layout_marginVertical="@dimen/zero"
-							android:text="@string/update_sticker_pack_info_path" />
+						style="@style/action_row"
+						android:onClick="chooseDir">
+						<LinearLayout
+							android:layout_width="0dp"
+							android:layout_height="wrap_content"
+							android:layout_weight="1"
+							android:orientation="vertical">
+							<TextView
+								style="@style/row_title"
+								android:text="@string/root_folder_title" />
+							<TextView
+								android:id="@+id/stickerPackInfoPath"
+								style="@style/row_subtitle"
+								android:text="@string/update_sticker_pack_info_path" />
+						</LinearLayout>
+						<com.google.android.material.button.MaterialButton
+							android:id="@+id/updateStickerPackInfoBtn"
+							style="@style/icon_button"
+							android:contentDescription="@string/update_sticker_pack_button"
+							android:onClick="chooseDir"
+							app:icon="@drawable/ic_folder" />
 					</LinearLayout>
 
 					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:layout_marginHorizontal="@dimen/zero"
-						android:orientation="horizontal">
-
-						<TextView
-							style="@style/body_text"
-							android:layout_marginVertical="@dimen/zero"
-							android:text="@string/update_sticker_pack_info_date_lbl" />
-
-						<TextView
-							android:id="@+id/stickerPackInfoDate"
-							style="@style/body_text"
-							android:layout_marginVertical="@dimen/zero"
-							android:text="@string/update_sticker_pack_info_date" />
+						style="@style/action_row"
+						android:onClick="reloadStickers">
+						<LinearLayout
+							android:layout_width="0dp"
+							android:layout_height="wrap_content"
+							android:layout_weight="1"
+							android:orientation="vertical">
+							<TextView
+								style="@style/row_title"
+								android:text="@string/reload_sticker_pack_button" />
+							<TextView
+								android:id="@+id/stickerPackInfoDate"
+								style="@style/row_subtitle"
+								android:text="@string/library_never_synced" />
+						</LinearLayout>
+						<com.google.android.material.button.MaterialButton
+							android:id="@+id/reloadStickerPackInfoBtn"
+							style="@style/icon_button"
+							android:contentDescription="@string/reload_sticker_pack_button"
+							android:onClick="reloadStickers"
+							app:icon="@drawable/ic_refresh" />
 					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-
-						<TextView
-							style="@style/body_text"
-							android:layout_marginVertical="@dimen/zero"
-							android:text="@string/update_sticker_pack_info_total_lbl" />
-
-						<TextView
-							android:id="@+id/stickerPackInfoTotal"
-							style="@style/body_text"
-							android:layout_marginVertical="@dimen/zero"
-							android:text="" />
-					</LinearLayout>
-
-					<Button
-						android:id="@+id/updateStickerPackInfoBtn"
-						style="@style/button"
-						android:onClick="chooseDir"
-						android:text="@string/update_sticker_pack_button"
-						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
-
-					<Button
-						android:id="@+id/reloadStickerPackInfoBtn"
-						style="@style/button_secondary"
-						android:onClick="reloadStickers"
-						android:text="@string/reload_sticker_pack_button"
-						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
-
-					<Button
-						android:id="@+id/manageMediaBtn"
-						style="@style/button"
-						android:onClick="openMediaManager"
-						android:text="@string/manage_media_button"
-						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
-
-					<TextView
-						style="@style/body_text"
-						android:layout_marginTop="8dp"
-						android:text="@string/settings_backup_info" />
-
-					<TextView
-						style="@style/body_text"
-						android:layout_marginTop="4dp"
-						android:text="@string/whatsapp_sticker_notice" />
 
 					<com.google.android.material.progressindicator.LinearProgressIndicator
 						android:id="@+id/linearProgressIndicator"
 						android:layout_width="match_parent"
 						android:layout_height="wrap_content"
+						android:layout_marginHorizontal="4dp"
 						android:visibility="gone"
 						app:hideAnimationBehavior="inward"
 						app:minHideDelay="300"
 						app:showAnimationBehavior="outward"
 						app:trackCornerRadius="4dp"
 						app:trackThickness="6dp" />
+
+					<LinearLayout
+						style="@style/action_row"
+						android:onClick="openMediaManager">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/manage_media_button" />
+						<com.google.android.material.button.MaterialButton
+							android:id="@+id/manageMediaBtn"
+							style="@style/icon_button"
+							android:contentDescription="@string/manage_media_button"
+							android:onClick="openMediaManager"
+							app:icon="@drawable/ic_library" />
+					</LinearLayout>
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
 
@@ -168,201 +178,37 @@
 					style="@style/cardchild"
 					android:orientation="vertical">
 
-					<TextView
-						style="@style/heading"
-						android:text="@string/options_heading" />
-
-					<Button
-						android:id="@+id/themeModeBtn"
-						style="@style/button_secondary" />
-
 					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<CheckBox
-							android:id="@+id/showBackButton"
-							style="@style/checkbox" />
+						style="@style/action_row"
+						android:onClick="openPreferences">
 						<TextView
-							style="@style/body_text"
-							android:paddingBottom="@dimen/content_margin"
-							android:text="@string/options_show_back_button" />
-					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<CheckBox
-							android:id="@+id/showSearchButton"
-							style="@style/checkbox" />
-						<TextView
-							style="@style/body_text"
-							android:paddingBottom="@dimen/content_margin"
-							android:text="@string/options_show_search_button" />
-					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<CheckBox
-							android:id="@+id/vibrate"
-							style="@style/checkbox" />
-						<TextView
-							style="@style/body_text"
-							android:paddingBottom="@dimen/content_margin"
-							android:text="@string/options_vibrate" />
-					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<CheckBox
-							android:id="@+id/vertical"
-							style="@style/checkbox" />
-						<TextView
-							style="@style/body_text"
-							android:paddingBottom="@dimen/content_margin"
-							android:text="@string/options_vertical" />
-					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<CheckBox
-							android:id="@+id/restoreOnClose"
-							style="@style/checkbox" />
-						<TextView
-							style="@style/body_text"
-							android:paddingBottom="@dimen/content_margin"
-							android:text="@string/options_restore_on_close" />
-					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<CheckBox
-							android:id="@+id/scroll"
-							style="@style/checkbox" />
-						<TextView
-							style="@style/body_text"
-							android:paddingBottom="@dimen/content_margin"
-							android:text="@string/options_scroll" />
-					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<CheckBox
-							android:id="@+id/insensitive_sort"
-							style="@style/checkbox" />
-						<TextView
-							style="@style/body_text"
-							android:paddingBottom="@dimen/content_margin"
-							android:text="@string/options_insensitive_sort" />
-					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<CheckBox
-							android:id="@+id/pngFallback"
-							style="@style/checkbox" />
-						<TextView
-							style="@style/body_text"
-							android:paddingBottom="@dimen/content_margin"
-							android:text="@string/options_png_fallback" />
-					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<TextView
-							style="@style/body_text"
-							android:text="@string/options_icons_per_x_lbl" />
-						<TextView
-							android:id="@+id/iconsPerXLbl"
-							style="@style/body_text"
-							android:textIsSelectable="false" />
-						<SeekBar
-							android:id="@+id/iconsPerXSb"
-							style="@style/seek_bar"
-							android:max="6"
-							android:min="2"
-							android:progress="4" />
-					</LinearLayout>
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:orientation="horizontal">
-						<TextView
-							style="@style/body_text"
-							android:text="@string/options_icon_size_status_lbl" />
-						<TextView
-							android:id="@+id/iconSizeLbl"
-							style="@style/body_text"
-							android:textIsSelectable="false" />
-						<SeekBar
-							android:id="@+id/iconSizeSb"
-							style="@style/seek_bar"
-							android:max="8"
-							android:min="2"
-							android:progress="4" />
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_heading" />
+						<com.google.android.material.button.MaterialButton
+							style="@style/icon_button"
+							android:contentDescription="@string/options_heading"
+							android:onClick="openPreferences"
+							app:icon="@drawable/ic_settings" />
 					</LinearLayout>
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
 
-			<!-- About -->
-			<com.google.android.material.card.MaterialCardView style="@style/card">
-				<LinearLayout
-					style="@style/cardchild"
-					android:orientation="vertical">
+			<!-- Pushes About to the bottom of short screens -->
+			<View
+				android:layout_width="match_parent"
+				android:layout_height="0dp"
+				android:layout_weight="1" />
 
-					<TextView
-						style="@style/heading"
-						android:text="@string/about_heading" />
-
-					<LinearLayout
-						style="@style/widthMatchHeightWrap"
-						android:layout_marginHorizontal="@dimen/zero"
-						android:orientation="horizontal">
-
-						<TextView
-							style="@style/body_text"
-							android:layout_marginVertical="@dimen/zero"
-							android:text="@string/version_label" />
-
-						<TextView
-							android:id="@+id/versionText"
-							style="@style/body_text"
-							android:layout_marginVertical="@dimen/zero"
-							android:text="@string/version_text" />
-					</LinearLayout>
-
-					<TextView
-						style="@style/body_text"
-						android:layout_marginTop="4dp"
-						android:text="@string/license_text" />
-
-					<Button
-						style="@style/button_secondary"
-						android:onClick="saveLogs"
-						android:text="@string/logs_button"
-						app:shapeAppearance="?attr/shapeAppearanceSmallComponent" />
-				</LinearLayout>
-			</com.google.android.material.card.MaterialCardView>
-
+			<Button
+				style="@style/Widget.Material3.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_horizontal"
+				android:minHeight="48dp"
+				android:onClick="showAbout"
+				android:text="@string/about_heading" />
 		</LinearLayout>
 	</androidx.core.widget.NestedScrollView>
-
-	<com.google.android.material.floatingactionbutton.FloatingActionButton
-		android:id="@+id/switchKeyboardFab"
-		android:layout_width="wrap_content"
-		android:layout_height="wrap_content"
-		android:layout_gravity="bottom|end"
-		android:layout_margin="16dp"
-		android:contentDescription="Switch keyboard"
-		android:onClick="switchKeyboard"
-		app:backgroundTint="@color/accent"
-		app:srcCompat="@drawable/ic_keyboard"
-		app:tint="@color/onAccent" />
-
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -10,11 +10,7 @@
 	<string name="update_sticker_pack_heading">ステッカーパックを更新</string>
     <string name="update_sticker_pack_button">ステッカーソースディレクトリを選択</string>
     <string name="reload_sticker_pack_button">ステッカーを再読み込み</string>
-    <string name="update_sticker_pack_info_path_lbl">- パス:</string>
     <string name="update_sticker_pack_info_path">未設定</string>
-    <string name="update_sticker_pack_info_date_lbl">- 日付:</string>
-    <string name="update_sticker_pack_info_date">なし</string>
-    <string name="update_sticker_pack_info_total_lbl">- 合計:</string>
     <!-- オプション -->
 	<string name="options_heading">オプション</string>
     <string name="options_show_back_button">ナビゲーションバーに戻るボタンを表示</string>

@@ -40,6 +40,10 @@
 			android:taskAffinity=""
 			android:theme="@style/AppTheme.Transparent" />
 		<activity
+			android:name=".PreferencesActivity"
+			android:exported="false"
+			android:label="@string/options_heading" />
+		<activity
 			android:name=".ShareImportActivity"
 			android:exported="true"
 			android:label="@string/share_import_title"

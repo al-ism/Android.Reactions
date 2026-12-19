@@ -118,51 +118,65 @@
 		<item name="android:layout_width">wrap_content</item>
 	</style>
 
-	<style name="heading" parent="widget">
-		<item name="android:textColor">@color/accent</item>
-		<item name="android:textSize">@dimen/text_size_heading</item>
-		<item name="android:textStyle">bold</item>
-		<item name="android:layout_marginBottom">@dimen/zero</item>
-	</style>
-
-	<style name="button" parent="body_text">
-		<item name="android:layout_height">wrap_content</item>
-		<item name="android:layout_width">match_parent</item>
-		<item name="android:layout_marginVertical">@dimen/zero</item>
-		<item name="android:textColor">@color/onAccent</item>
-		<item name="android:minHeight">52dp</item>
-		<item name="android:insetTop">@dimen/zero</item>
-		<item name="android:insetBottom">@dimen/zero</item>
-		<item name="cornerRadius">@dimen/corner</item>
-	</style>
-
-	<!-- Quieter button for secondary actions. -->
-	<style name="button_secondary" parent="Widget.Material3.Button.OutlinedButton">
-		<item name="android:layout_width">match_parent</item>
-		<item name="android:layout_height">wrap_content</item>
-		<item name="android:layout_marginHorizontal">@dimen/content_margin</item>
-		<item name="android:layout_marginTop">@dimen/content_margin_top</item>
-		<item name="android:layout_marginBottom">@dimen/content_margin_bottom</item>
-		<item name="android:textSize">@dimen/text_size_body</item>
-		<item name="android:textColor">@color/accent_state</item>
-		<item name="android:minHeight">52dp</item>
-		<item name="android:insetTop">@dimen/zero</item>
-		<item name="android:insetBottom">@dimen/zero</item>
-		<item name="strokeColor">@color/accent_state</item>
-		<item name="cornerRadius">@dimen/corner</item>
-	</style>
-
-	<style name="checkbox" parent="body_text">
-		<item name="android:layout_width">@dimen/r_btn</item>
-		<item name="android:layout_height">@dimen/r_btn</item>
-		<item name="android:layout_marginTop">@dimen/content_margin</item>
-		<item name="android:layout_marginBottom">@dimen/zero</item>
-	</style>
 	<!-- Invisible host for dialogs and system pickers. -->
 	<style name="AppTheme.Transparent">
 		<item name="android:windowIsTranslucent">true</item>
 		<item name="android:windowBackground">@android:color/transparent</item>
 		<item name="android:windowAnimationStyle">@null</item>
 		<item name="android:windowShowWallpaper">false</item>
+	</style>
+
+	<!-- Main-screen rows: label on the left, 48dp icon button on the right, 56dp tall. -->
+	<style name="section_title">
+		<item name="android:layout_width">match_parent</item>
+		<item name="android:layout_height">wrap_content</item>
+		<item name="android:layout_marginHorizontal">4dp</item>
+		<item name="android:layout_marginBottom">2dp</item>
+		<item name="android:textColor">@color/accent</item>
+		<item name="android:textSize">14sp</item>
+		<item name="android:textStyle">bold</item>
+	</style>
+
+	<style name="action_row">
+		<item name="android:layout_width">match_parent</item>
+		<item name="android:layout_height">wrap_content</item>
+		<item name="android:minHeight">@dimen/row_height</item>
+		<item name="android:orientation">horizontal</item>
+		<item name="android:gravity">center_vertical</item>
+		<item name="android:clickable">true</item>
+		<item name="android:focusable">true</item>
+		<item name="android:paddingHorizontal">4dp</item>
+		<item name="android:background">?attr/selectableItemBackground</item>
+	</style>
+
+	<style name="row_title">
+		<item name="android:layout_width">match_parent</item>
+		<item name="android:layout_height">wrap_content</item>
+		<item name="android:textColor">@color/fg</item>
+		<item name="android:textSize">@dimen/text_size_body</item>
+	</style>
+
+	<style name="row_subtitle">
+		<item name="android:layout_width">match_parent</item>
+		<item name="android:layout_height">wrap_content</item>
+		<item name="android:ellipsize">middle</item>
+		<item name="android:maxLines">1</item>
+		<item name="android:textColor">@color/fg_muted</item>
+		<item name="android:textSize">13sp</item>
+	</style>
+
+	<style name="icon_button" parent="Widget.Material3.Button.IconButton">
+		<item name="android:layout_width">@dimen/icon_button_size</item>
+		<item name="android:layout_height">@dimen/icon_button_size</item>
+		<item name="android:minWidth">@dimen/icon_button_size</item>
+		<item name="android:minHeight">@dimen/icon_button_size</item>
+		<item name="android:insetTop">@dimen/zero</item>
+		<item name="android:insetBottom">@dimen/zero</item>
+		<item name="iconTint">@color/accent_state</item>
+	</style>
+
+	<style name="switch_widget">
+		<item name="android:layout_width">wrap_content</item>
+		<item name="android:layout_height">wrap_content</item>
 	</style>
 </resources>

@@ -7,7 +7,18 @@
 	<string name="media_manager_title">Media Manager</string>
 	<string name="edit_reaction_title">Edit Reaction</string>
 	<string name="theme_mode_title">Theme</string>
-	<string name="theme_mode_label">Theme: %1$s</string>
+	<string name="root_folder_title">Root folder</string>
+	<string name="switch_keyboard_button">Switch keyboard</string>
+	<string name="library_never_synced">Never synced</string>
+	<string name="library_last_synced">Last synced %1$s</string>
+	<string name="library_status">%1$s · %2$s</string>
+	<plurals name="library_items">
+		<item quantity="one">%d item</item>
+		<item quantity="other">%d items</item>
+	</plurals>
+	<string name="about_version">Version %1$s</string>
+	<string name="prefs_appearance">Appearance</string>
+	<string name="prefs_tiles">Tiles</string>
 	<string name="theme_system">Follow system</string>
 	<string name="theme_light">Light</string>
 	<string name="theme_dark">Dark</string>
@@ -29,13 +40,8 @@
 	<string name="update_sticker_pack_button">Select root folder</string>
 	<string name="reload_sticker_pack_button">Reload library</string>
 	<string name="manage_media_button">Manage media &amp; folders</string>
-	<string name="settings_backup_info">Settings sync to reaktions_settings.json in your root folder for backup or transfer.</string>
 	<string name="whatsapp_sticker_notice">WhatsApp audio stickers are not currently supported and are stored as standard stickers without audio.</string>
-	<string name="update_sticker_pack_info_path_lbl">Folder: </string>
 	<string name="update_sticker_pack_info_path">Not set</string>
-	<string name="update_sticker_pack_info_date_lbl">Last synced: </string>
-	<string name="update_sticker_pack_info_date">Never</string>
-	<string name="update_sticker_pack_info_total_lbl">Items: </string>
 
 	<!-- Preferences -->
 	<string name="options_heading">Preferences</string>
@@ -47,13 +53,13 @@
 	<string name="options_scroll">Swipe to switch folders</string>
 	<string name="options_insensitive_sort">Case-insensitive folder sorting</string>
 	<string name="options_png_fallback">PNG fallback for unsupported formats</string>
-	<string name="options_icons_per_x_lbl">"Rows: "</string>
-	<string name="options_icon_size_status_lbl">"Tile size: "</string>
+	<string name="options_icons_per_x_lbl">Rows</string>
+	<string name="options_icon_size_status_lbl">Tile size</string>
 
 	<!-- About -->
 	<string name="about_heading">About</string>
-	<string name="version_label">Version: </string>
 	<string name="version_text" translatable="false">1.0.0</string>
+	<string name="about_icons">Icons: Material Symbols by Google (Apache License 2.0).</string>
 	<string name="license_text">Offline only. Based on EweSticker (MIT License) © FredHappyface, Randy Zhou.</string>
 	<string name="logs_button">Export logs</string>
 

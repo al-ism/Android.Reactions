@@ -8,13 +8,9 @@
     <string name="update_sticker_pack_heading">Mettre à jour le paquet d’autocollant</string>
     <string name="update_sticker_pack_button">Choisissez le répertoire source d’autocollants</string>
     <string name="reload_sticker_pack_button">Recharger les autocollants</string>
-    <string name="update_sticker_pack_info_path_lbl">- Chemin:</string>
     <string name="imported_034">E034: Impossible de recharger les autocollants, essayez de choisir un répertoire source d’autocollants</string>
     <string name="fallback_041">E041: IOException inattendue lors de la conversion de l’autocollant</string>
     <string name="update_sticker_pack_info_path">Non défini</string>
-    <string name="update_sticker_pack_info_date_lbl">- Date:</string>
-    <string name="update_sticker_pack_info_date">Jamais</string>
-    <string name="update_sticker_pack_info_total_lbl">- Total:</string>
     <string name="options_heading">Options</string>
     <string name="options_show_back_button">Afficher le bouton dans la barre de navigation</string>
     <string name="options_show_search_button">Activer la recherche</string>

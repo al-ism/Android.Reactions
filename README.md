@@ -136,3 +136,4 @@ Third-party keyboard media handling varies by messaging app. Converting `.webp` 
 This project is licensed under the **MIT License** — see [LICENSE.md](/LICENSE.md) for details.
 
 - Forked from [Android.EweSticker](https://github.com/FredHappyface/Android.EweSticker) © FredHappyface and Randy Zhou.
+- Icons: [Material Symbols](https://github.com/google/material-design-icons) by Google, [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).

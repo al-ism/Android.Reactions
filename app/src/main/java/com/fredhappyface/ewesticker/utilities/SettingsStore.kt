@@ -29,7 +29,7 @@ object SettingsStore {
 	private const val KEY_UPDATED_AT = "settingsUpdatedAt"
 
 	private const val KEY_ROOT_FOLDER = "stickerDirPath"
-	private const val KEY_LAST_SYNCED = "lastSyncedAt"
+	const val KEY_LAST_SYNCED = "lastSyncedAt"
 
 	private val BOOLEANS = listOf(
 		"showBackButton" to true,

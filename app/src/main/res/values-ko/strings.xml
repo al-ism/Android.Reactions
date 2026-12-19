@@ -11,11 +11,7 @@
 	<string name="update_sticker_pack_heading">스티커 팩 업데이트</string>
     <string name="update_sticker_pack_button">스티커 소스 디렉터리 선택</string>
     <string name="reload_sticker_pack_button">스티커 다시 불러오기</string>
-    <string name="update_sticker_pack_info_path_lbl">- 경로:</string>
     <string name="update_sticker_pack_info_path">설정되지 않음</string>
-    <string name="update_sticker_pack_info_date_lbl">- 날짜:</string>
-    <string name="update_sticker_pack_info_date">없음</string>
-    <string name="update_sticker_pack_info_total_lbl">- 전체:</string>
     <!-- 옵션 -->
 	<string name="options_heading">옵션</string>
     <string name="options_show_back_button">네비게이션 바에 뒤로 가기 버튼 표시</string>

@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-	<dimen name="r_btn">40dp</dimen>
 	<dimen name="status_bar_padding">32dp</dimen>
 	<dimen name="text_size_title">22sp</dimen>
-	<dimen name="text_size_heading">20sp</dimen>
 	<dimen name="text_size_body">16sp</dimen>
 	<dimen name="text_size_tiny">10sp</dimen>
 	<dimen name="qwerty_row_height">44sp</dimen>
 
 	<dimen name="content_margin">10dp</dimen>
-	<dimen name="card_margin">16dp</dimen>
+	<dimen name="card_margin">12dp</dimen>
 	<dimen name="content_margin_top">8dp</dimen>
 	<dimen name="content_margin_bottom">4dp</dimen>
 	<dimen name="zero">0dp</dimen>
 	<dimen name="corner">20dp</dimen>
 	<dimen name="pack_dimens">44dp</dimen>
 	<dimen name="sticker_padding">4dp</dimen>
+	<dimen name="screen_margin">12dp</dimen>
+	<dimen name="row_height">56dp</dimen>
+	<dimen name="icon_button_size">48dp</dimen>
 </resources>
