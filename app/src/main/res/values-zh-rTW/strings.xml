@@ -2,7 +2,6 @@
 <resources>
     <!-- 應用資訊 -->
 	<string name="pack_icon">貼圖包圖示</string>
-    <string name="sticker_icon">貼圖圖示</string>
     <string name="close_sticker_preview">[點擊以關閉貼圖預覽]</string>
     <!-- 啟用鍵盤 -->
 	<string name="enable_keyboard_heading">啟用鍵盤</string>
@@ -35,7 +34,6 @@
     <string name="imported_034">E034：重新載入貼圖失敗，請嘗試選擇貼圖來源目錄</string>
     <string name="fallback_041">E041：在轉換貼圖時發生意外的 IOException</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s（包：%2$s）</string>
     <string name="options_insensitive_sort">能够进行对案件敏感的查询</string>
     <string name="imported_032">E032：部分貼圖匯入失敗（已匯入 %1$d 個）。已達到最大貼圖包大小</string>
     <string name="imported_031">E031：部分貼圖匯入失敗（已匯入 %1$d 個）。已達到最大貼圖數</string>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from the Reaktions icon palette (navy #131A2C, mint #00E5B8, coral #FF5436). -->
+<!-- Generated from the Reaktions icon palette (navy #131A2C, mint #00E5B8, coral #FF5436). Dark colours are deliberately low-saturation to stay easy on the eyes. -->
 <resources>
 	<color name="md_primary">#006b55</color>
 	<color name="md_on_primary">#ffffff</color>
@@ -13,7 +13,7 @@
 	<color name="md_on_tertiary">#ffffff</color>
 	<color name="md_tertiary_container">#ffdad3</color>
 	<color name="md_on_tertiary_container">#3c0701</color>
-	<color name="md_error">#ba1a1a</color>
+	<color name="md_error">#ab342c</color>
 	<color name="md_on_error">#ffffff</color>
 	<color name="md_error_container">#ffdad6</color>
 	<color name="md_on_error_container">#410002</color>
@@ -44,4 +44,8 @@
 	<color name="accent">@color/md_primary</color>
 	<color name="onAccent">@color/md_on_primary</color>
 	<color name="transparent">#0000</color>
+	<color name="scrim">#52000000</color>
+	<!-- App bars: coloured in the light theme, a quiet surface in the dark theme. -->
+	<color name="bar">@color/md_primary</color>
+	<color name="onBar">@color/md_on_primary</color>
 </resources>

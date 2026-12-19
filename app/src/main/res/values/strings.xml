@@ -3,7 +3,6 @@
 	<string name="app_name" translatable="false">Reaktions</string>
 	<string name="share_import_title">Save to Reaktions</string>
 	<string name="pack_icon">Folder icon</string>
-	<string name="sticker_icon">Media item</string>
 	<string name="media_manager_title">Media Manager</string>
 	<string name="edit_reaction_title">Edit Reaction</string>
 	<string name="theme_mode_title">Theme</string>
@@ -17,10 +16,10 @@
 		<item quantity="other">%d items</item>
 	</plurals>
 	<plurals name="library_warning_count">
-		<item quantity="one">%d file skipped</item>
-		<item quantity="other">%d files skipped</item>
+		<item quantity="one">%d error</item>
+		<item quantity="other">%d errors</item>
 	</plurals>
-	<string name="warning_panel_title">Skipped files</string>
+	<string name="warning_panel_title">Errors</string>
 	<string name="warn_title_video">Videos</string>
 	<string name="warn_title_audio">Audio files</string>
 	<string name="warn_title_not_image">Not sticker formats</string>
@@ -33,7 +32,7 @@
 	<string name="warn_detail_mismatch">%1$s content, named .%2$s</string>
 	<string name="warn_more">+%d more</string>
 	<string name="messages_empty">No message lists yet.\nAdd them under Messages in the app.</string>
-	<string name="messages_unreadable">This list can\'t be read.\nSee the warning in the app.</string>
+	<string name="messages_unreadable">This list can\'t be read.\nSee the errors in the app.</string>
 	<string name="messages_list_empty">This list is empty.</string>
 	<string name="messages_title">Messages</string>
 	<string name="messages_add">New</string>
@@ -95,6 +94,8 @@
 	<string name="options_show_search_button">Show search button</string>
 	<string name="options_vibrate">Haptic feedback</string>
 	<string name="options_vertical">Vertical scrolling layout</string>
+	<string name="options_preview_tap_send">Tap preview to send</string>
+	<string name="options_close_after_preview_send">Close keyboard after sending from preview</string>
 	<string name="options_restore_on_close">Return to previous keyboard on close</string>
 	<string name="options_scroll">Swipe to switch folders</string>
 	<string name="options_insensitive_sort">Case-insensitive folder sorting</string>
@@ -121,5 +122,4 @@
 	<string name="fallback_041">Failed to convert media file.</string>
 
 	<!-- Preview -->
-	<string name="sticker_pack_info">%1$s • %2$s</string>
 </resources>

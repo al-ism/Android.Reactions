@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pack_icon">पैक आइकन</string>
-    <string name="sticker_icon">स्टिकर आइकन</string>
     <string name="close_sticker_preview">[स्टिकर पूर्वावलोकन बंद करने के लिए टैप करें]</string>
     <!-- Enable Keyboard -->
 	<string name="enable_keyboard_heading">कीबोर्ड सक्षम करें</string>
@@ -34,7 +33,6 @@
     <string name="imported_034">E034: स्टिकर्स को पुनः लोड करने में विफलता हुई, कृपया स्टिकर स्रोत निर्दिष्ट करने का प्रयास करें</string>
     <string name="fallback_041">E041: स्टिकर कन्वर्ट करते समय अप्रत्याशित IOException</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (पैक: %2$s)</string>
     <string name="options_insensitive_sort">सक्षम केस असंवेदनशील पैक छँटाई</string>
     <string name="imported_032">E032: पैक में %1$d स्टिकर से अधिक पाया (%2$s)</string>
     <string name="imported_031">E031: कुल में %1$d स्टिकर से अधिक पाया</string>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pack_icon">パックアイコン</string>
-    <string name="sticker_icon">ステッカーアイコン</string>
     <string name="close_sticker_preview">[ステッカープレビューを閉じるにはタップ]</string>
     <!-- キーボードを有効にする -->
 	<string name="enable_keyboard_heading">キーボードを有効にする</string>
@@ -34,7 +33,6 @@
     <string name="imported_034">E034: ステッカーの再読み込みに失敗しました。ステッカーソースディレクトリを選択してみてください</string>
     <string name="fallback_041">E041: ステッカーを変換する際に予期しないIOExceptionが発生しました</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s（パック: %2$s）</string>
     <string name="options_insensitive_sort">ケースインセンティブパックのソートを有効にする</string>
     <string name="imported_032">E032: %1$d のステッカーをパック (%2$s) 以上見つけました</string>
     <string name="imported_031">E031: %1$d ステッカーを合計で表示</string>

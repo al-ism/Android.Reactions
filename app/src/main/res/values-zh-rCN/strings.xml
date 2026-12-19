@@ -2,7 +2,6 @@
 <resources>
     <!-- 应用信息 -->
 	<string name="pack_icon">包图标</string>
-    <string name="sticker_icon">贴纸图标</string>
     <string name="close_sticker_preview">[点击关闭贴纸预览]</string>
     <!-- 启用键盘 -->
 	<string name="enable_keyboard_heading">启用键盘</string>
@@ -35,7 +34,6 @@
     <string name="imported_034">E034: 重新加载贴纸失败，请尝试选择贴纸源目录</string>
     <string name="fallback_041">E041: 在转换贴纸时发生意外的 IOException</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s（包: %2$s）</string>
     <string name="options_insensitive_sort">采用对个案敏感的包装</string>
     <string name="imported_032">E032:在包装(%2$s)中封顶超过%1$d的 stick子</string>
     <string name="imported_031">E031: 创始者超过%1$d个</string>

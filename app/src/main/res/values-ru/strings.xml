@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pack_icon">Иконка пакета</string>
-    <string name="sticker_icon">Иконка стикера</string>
     <string name="close_sticker_preview">[коснитесь, чтобы закрыть предварительный просмотр стикеров]</string>
     <!-- Включить клавиатуру -->
 	<string name="enable_keyboard_heading">Включить клавиатуру</string>
@@ -34,7 +33,6 @@
     <string name="imported_034">E034: Перезагрузка стикеров не удалась, попробуйте выбрать каталог источника стикеров</string>
     <string name="fallback_041">E041: Неожиданная ошибка ввода-вывода при преобразовании стикера</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (Пакет: %2$s)</string>
     <string name="options_insensitive_sort">Включить сортировку нечувствительной упаковки</string>
     <string name="imported_032">E032: Найдено более %1$d наклеек в упаковке (%2$s)</string>
     <string name="imported_031">E031: Найдено более %1$d наклеек в общей сложности</string>

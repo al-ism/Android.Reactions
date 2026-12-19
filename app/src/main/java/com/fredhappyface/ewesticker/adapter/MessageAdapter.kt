@@ -49,7 +49,7 @@ class MessageAdapter(
 				cornerRadius = dp(16).toFloat()
 				setColor(context.getColor(R.color.bg2))
 			}
-			foreground = context.getDrawable(ripple.resourceId)
+			if (ripple.resourceId != 0) foreground = context.getDrawable(ripple.resourceId)
 			isClickable = true
 			isFocusable = true
 			layoutParams = RecyclerView.LayoutParams(

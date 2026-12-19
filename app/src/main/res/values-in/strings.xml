@@ -2,7 +2,6 @@
 <resources>
     <!-- Informasi Aplikasi -->
     <string name="pack_icon">Ikon paket</string>
-    <string name="sticker_icon">Ikon stiker</string>
     <string name="close_sticker_preview">[ketuk untuk menutup pratinjau stiker]</string>
     <!-- Aktifkan Keyboard -->
     <string name="enable_keyboard_heading">Aktifkan Keyboard</string>
@@ -35,7 +34,6 @@
     <string name="imported_034">E034: Gagal memuat ulang stiker, coba pilih direktori sumber stiker</string>
     <string name="fallback_041">E041: IOException yang tidak diharapkan saat mengonversi stiker</string>
     <!-- Keyboard -->
-    <string name="sticker_pack_info">%1$s (Paket: %2$s)</string>
     <string name="options_insensitive_sort">Penyortiran paket case-insensitif</string>
     <string name="imported_032">E032: Didirikan lebih dari %1$d stiker dalam kemasan (%2$s)</string>
     <string name="imported_031">E031: Didirikan lebih dari %1$d stiker secara total</string>

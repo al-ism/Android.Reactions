@@ -2,7 +2,6 @@
 <resources>
     <!-- App info -->
 	<string name="pack_icon">Icono del paquete</string>
-    <string name="sticker_icon">Icono del sticker</string>
     <string name="close_sticker_preview">[pulse para cerrar la vista previa del sticker]</string>
     <!-- Enable Keyboard -->
 	<string name="enable_keyboard_heading">Activar teclado</string>
@@ -35,7 +34,6 @@
     <string name="imported_034">E034: Falló la recarga de stickers, intente elegir un directorio de origen de los stickers</string>
     <string name="fallback_041">E041: IOException inesperado al convertir el sticker</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (Paquete: %2$s)</string>
     <string name="options_insensitive_sort">Activar la clasificación de paquetes insensible</string>
     <string name="imported_032">E032: Encontradas más de %1$d pegatinas en pack (%2$s)</string>
     <string name="imported_031">E031: Encontradas más de %1$d pegatinas en total</string>

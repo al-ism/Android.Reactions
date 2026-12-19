@@ -2,7 +2,6 @@
 <resources>
     <!-- অ্যাপ তথ্য -->
 	<string name="pack_icon">প্যাক আইকন</string>
-    <string name="sticker_icon">স্টিকার আইকন</string>
     <string name="close_sticker_preview">[স্টিকার প্রিভিউ বন্ধ করতে ট্যাপ করুন]</string>
     <!-- কীবোর্ড সক্রিয় করুন -->
 	<string name="enable_keyboard_heading">কীবোর্ড সক্রিয় করুন</string>
@@ -34,7 +33,6 @@
     <string name="imported_034">E034: স্টিকার পুনরায় লোড করা যায়নি, স্টিকার শোর্স ডিরেক্টরি চয়ন করার চেষ্টা করুন</string>
     <string name="fallback_041">E041: অপ্রত্যাশিত IOException যখন স্টিকার রুপান্তর করা হয়</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (প্যাক: %2$s)</string>
     <string name="imported_032">E032: কিছু স্টিকার আমদানি করা হয়নি (%1$d টি আমদানি করা হয়েছে)। সর্বমোট প্যাক সাইজ পৌঁছানো হয়েছে</string>
     <string name="imported_031">E031: কিছু স্টিকার আমদানি করা হয়নি (%1$d টি আমদানি করা হয়েছে)। সর্বাধিক স্টিকার পৌঁছানো হয়েছে</string>
     <string name="imported_033">E033: কিছু স্টিকার আমদানি করা হয়নি (%1$d টি আমদানি করা হয়েছে)। সমর্থিত ফর্ম্যাট পাওয়া হয়নি</string>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pack_icon">Icône du paquet</string>
-    <string name="sticker_icon">Icône de l’autocollant</string>
     <string name="close_sticker_preview">[appuyer pour fermer l\'aperçu de l\'autocollant]</string>
     <string name="enable_keyboard_heading">Activer le clavier</string>
     <string name="enable_keyboard_button">Réglages de lancement</string>
@@ -25,7 +24,6 @@
     <string name="imported_010">Démarrage de l’importation. Ceci va prendre du temps!</string>
     <string name="imported_020">Autocollants importés %1$d. Recharger le clavier pour afficher les nouveaux autocollants</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (Pack : %2$s)</string>
     <string name="options_insensitive_sort">Activer le tri des paquets sensibles</string>
     <string name="imported_032">E032: Trouvé plus de stickers %1$d en paquet (%2$s)</string>
     <string name="imported_031">E031: Trouvé plus que %1$d autocollants au total</string>

@@ -2,7 +2,6 @@
 <resources>
     <!-- معلومات التطبيق -->
 	<string name="pack_icon">أيقونة الحزمة</string>
-    <string name="sticker_icon">أيقونة الملصق</string>
     <string name="close_sticker_preview">[انقر لإغلاق معاينة الملصق]</string>
     <!-- تمكين لوحة المفاتيح -->
 	<string name="enable_keyboard_heading">تمكين لوحة المفاتيح</string>
@@ -35,7 +34,6 @@
     <string name="imported_034">E034: فشلت عملية إعادة تحميل الملصقات، حاول اختيار مجلد مصدر الملصقات</string>
     <string name="fallback_041">E041: حدث استثناء غير متوقع أثناء تحويل الملصق</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (حزمة: %2$s)</string>
     <string name="options_insensitive_sort">فرز حزم غير مراعي للحالات</string>
     <string name="imported_032">E032: found more than %1$d stickers inpack (%2$s)</string>
     <string name="imported_031">E031: وجدت أكثر من %1$d ملصقات في المجموع</string>

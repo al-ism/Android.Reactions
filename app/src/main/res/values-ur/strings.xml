@@ -2,7 +2,6 @@
 <resources>
     <!-- ایپ کی معلومات -->
 	<string name="pack_icon">پیک آئکن</string>
-    <string name="sticker_icon">اسٹکر آئکن</string>
     <string name="close_sticker_preview">[اسٹکر پیشنظری کو بند کرنے کے لئے ٹیپ کریں]</string>
     <!-- کی بورڈ فعال کریں -->
 	<string name="enable_keyboard_heading">کی بورڈ فعال کریں</string>
@@ -34,7 +33,6 @@
     <string name="imported_034">E034: اسٹکرز دوبارہ لوڈ کرنے میں ناکامی. ایک اسٹکر سورس ڈائریکٹری منتخب کرنے کا کوشش کریں</string>
     <string name="fallback_041">E041: اسٹکر کو تبدیل کرنے کے دوران غیر متوقع IOException کا اعلان</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (پیک: %2$s)</string>
     <string name="imported_032">E032: کچھ اسٹکر منتقل کرنے میں ناکامی (%1$d منتقل کیے گئے). زیادہ سے زیادہ پیک سائز پہنچ گیا</string>
     <string name="imported_031">E031: کچھ اسٹکر منتقل کرنے میں ناکامی (%1$d منتقل کیے گئے). زیادہ سے زیادہ اسٹکرز پہنچ گئے</string>
     <string name="imported_033">E033: کچھ اسٹکر منتقل کرنے میں ناکامی (%1$d منتقل کیے گئے). غیر معاون فارمیٹس پائے گئے</string>

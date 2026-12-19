@@ -58,7 +58,7 @@ class MessagesActivity : AppCompatActivity() {
 		toolbar.title = pack?.let { MessageStore.displayName(it) } ?: getString(R.string.messages_title)
 		toolbar.setNavigationOnClickListener { finish() }
 		toolbar.inflateMenu(R.menu.menu_messages)
-		toolbar.menu.findItem(R.id.action_add).icon?.mutate()?.setTint(getColor(R.color.onAccent))
+		toolbar.menu.findItem(R.id.action_add).icon?.mutate()?.setTint(getColor(R.color.onBar))
 		toolbar.setOnMenuItemClickListener {
 			if (pack == null) askNewList() else editMessage(null)
 			true

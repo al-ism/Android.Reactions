@@ -7,17 +7,17 @@
 	<com.google.android.material.appbar.AppBarLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:background="@color/accent"
+		android:background="@color/bar"
 		android:paddingTop="@dimen/status_bar_padding">
 
 		<com.google.android.material.appbar.MaterialToolbar
 			android:id="@+id/messagesToolbar"
 			android:layout_width="match_parent"
 			android:layout_height="?attr/actionBarSize"
-			android:background="@color/accent"
+			android:background="@color/bar"
 			app:navigationIcon="?attr/homeAsUpIndicator"
-			app:navigationIconTint="@color/onAccent"
-			app:titleTextColor="@color/onAccent" />
+			app:navigationIconTint="@color/onBar"
+			app:titleTextColor="@color/onBar" />
 	</com.google.android.material.appbar.AppBarLayout>
 
 	<androidx.recyclerview.widget.RecyclerView

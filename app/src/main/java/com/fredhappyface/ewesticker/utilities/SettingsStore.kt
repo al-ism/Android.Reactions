@@ -40,6 +40,8 @@ object SettingsStore {
 		"scroll" to false,
 		"insensitiveSort" to false,
 		"isPngFallback" to true,
+		"previewTapSend" to true,
+		"closeAfterPreviewSend" to false,
 	)
 	private val INTS = listOf(
 		Triple("iconsPerX", 3, 2..6),

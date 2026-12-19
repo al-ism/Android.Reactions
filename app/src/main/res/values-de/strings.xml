@@ -2,7 +2,6 @@
 <resources>
     <!-- App-Informationen -->
 	<string name="pack_icon">Pack-Symbol</string>
-    <string name="sticker_icon">Sticker-Symbol</string>
     <string name="close_sticker_preview">[Antippen, um Sticker-Vorschau zu schließen]</string>
     <!-- Tastatur aktivieren -->
 	<string name="enable_keyboard_heading">Tastatur aktivieren</string>
@@ -35,7 +34,6 @@
     <string name="imported_034">E034: Neuladen der Sticker fehlgeschlagen, versuche ein Sticker-Quellverzeichnis auszuwählen</string>
     <string name="fallback_041">E041: Unerwarteter IOException beim Konvertieren des Stickers</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (Paket: %2$s)</string>
     <string name="options_insensitive_sort">Ermöglichen gehäuseunempfindlichen Packungssortierung</string>
     <string name="imported_032">E032: Mehr als %1$d Aufkleber in Pack gefunden (%2$s)</string>
     <string name="imported_031">E031: Mehr als %1$d Aufkleber insgesamt gefunden</string>

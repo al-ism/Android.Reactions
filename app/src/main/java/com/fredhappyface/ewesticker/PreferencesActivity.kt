@@ -72,6 +72,12 @@ class PreferencesActivity : AppCompatActivity() {
 		toggle(findViewById(R.id.vertical), "vertical") { isChecked: Boolean ->
 			findViewById<SeekBar>(R.id.iconSizeSb).isEnabled = !isChecked
 		}
+		toggle(findViewById(R.id.previewTapSend), "previewTapSend", true) { isChecked: Boolean ->
+			// Closing after a send only makes sense when tapping the preview sends.
+			findViewById<CompoundButton>(R.id.closeAfterPreviewSend).isEnabled = isChecked
+			findViewById<View>(R.id.closeAfterPreviewSendRow).alpha = if (isChecked) 1f else 0.38f
+		}
+		toggle(findViewById(R.id.closeAfterPreviewSend), "closeAfterPreviewSend", false) {}
 		toggle(findViewById(R.id.restoreOnClose), "restoreOnClose", false) {}
 		toggle(findViewById(R.id.scroll), "scroll", false) {}
 		toggle(findViewById(R.id.insensitive_sort), "insensitiveSort", false) {}
@@ -88,7 +94,9 @@ class PreferencesActivity : AppCompatActivity() {
 		compoundButton.isChecked = prefs.getBoolean(key, default)
 		callback(compoundButton.isChecked)
 		// The whole row is the tap target, not just the switch.
-		(compoundButton.parent as? View)?.setOnClickListener { compoundButton.toggle() }
+		(compoundButton.parent as? View)?.setOnClickListener {
+			if (compoundButton.isEnabled) compoundButton.toggle()
+		}
 		compoundButton.setOnCheckedChangeListener { _, isChecked ->
 			if (isApplyingSettings) return@setOnCheckedChangeListener
 			callback(isChecked)

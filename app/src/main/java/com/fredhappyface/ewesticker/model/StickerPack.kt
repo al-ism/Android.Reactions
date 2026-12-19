@@ -5,10 +5,9 @@ import java.io.File
 class StickerPack(
 	packDir: File,
 	internal val displayPath: String = packDir.name,
-	accept: (File) -> Boolean = { true },
 ) {
 	private val stickers: Array<File>? =
-		packDir.listFiles { obj: File -> obj.isFile && !obj.name.startsWith(".") && accept(obj) }?.sortedArray()
+		packDir.listFiles { obj: File -> obj.isFile && !obj.name.startsWith(".") }?.sortedArray()
 
 	internal val name: String = packDir.name
 

@@ -7,18 +7,18 @@
 	<com.google.android.material.appbar.AppBarLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:background="@color/accent"
+		android:background="@color/bar"
 		android:paddingTop="@dimen/status_bar_padding">
 
 		<com.google.android.material.appbar.MaterialToolbar
 			android:id="@+id/prefsToolbar"
 			android:layout_width="match_parent"
 			android:layout_height="?attr/actionBarSize"
-			android:background="@color/accent"
+			android:background="@color/bar"
 			app:navigationIcon="?attr/homeAsUpIndicator"
-			app:navigationIconTint="@color/onAccent"
+			app:navigationIconTint="@color/onBar"
 			app:title="@string/options_heading"
-			app:titleTextColor="@color/onAccent" />
+			app:titleTextColor="@color/onBar" />
 	</com.google.android.material.appbar.AppBarLayout>
 
 	<androidx.core.widget.NestedScrollView
@@ -97,6 +97,32 @@
 							android:text="@string/options_vibrate" />
 						<com.google.android.material.materialswitch.MaterialSwitch
 							android:id="@+id/vibrate"
+							style="@style/switch_widget" />
+					</LinearLayout>
+
+					<LinearLayout
+						android:id="@+id/previewTapSendRow"
+						style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_preview_tap_send" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/previewTapSend"
+							style="@style/switch_widget" />
+					</LinearLayout>
+
+					<LinearLayout
+						android:id="@+id/closeAfterPreviewSendRow"
+						style="@style/action_row">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/options_close_after_preview_send" />
+						<com.google.android.material.materialswitch.MaterialSwitch
+							android:id="@+id/closeAfterPreviewSend"
 							style="@style/switch_widget" />
 					</LinearLayout>
 

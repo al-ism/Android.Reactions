@@ -8,24 +8,24 @@
 	<com.google.android.material.appbar.AppBarLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:background="@color/accent"
+		android:background="@color/bar"
 		android:paddingTop="@dimen/status_bar_padding">
 
 		<com.google.android.material.appbar.CollapsingToolbarLayout
 			android:layout_width="match_parent"
 			android:layout_height="?attr/collapsingToolbarLayoutLargeSize"
-			android:background="@color/accent"
+			android:background="@color/bar"
 			app:collapsedTitleTextAppearance="@style/ToolbarTitleTextAppearance"
-			app:collapsedTitleTextColor="@color/onAccent"
+			app:collapsedTitleTextColor="@color/onBar"
 			app:expandedTitleTextAppearance="@style/ToolbarTitleTextAppearance"
-			app:expandedTitleTextColor="@color/onAccent"
+			app:expandedTitleTextColor="@color/onBar"
 			app:layout_scrollFlags="scroll|exitUntilCollapsed"
 			app:title="  Reaktions">
 
 			<com.google.android.material.appbar.MaterialToolbar
 				android:layout_width="match_parent"
 				android:layout_height="?attr/actionBarSize"
-				android:background="@color/accent" />
+				android:background="@color/bar" />
 
 		</com.google.android.material.appbar.CollapsingToolbarLayout>
 	</com.google.android.material.appbar.AppBarLayout>
@@ -64,7 +64,7 @@
 							style="@style/icon_button"
 							android:contentDescription="@string/enable_keyboard_button"
 							android:onClick="enableKeyboard"
-							app:icon="@drawable/ic_build" />
+							app:icon="@drawable/ic_settings" />
 					</LinearLayout>
 
 					<LinearLayout
@@ -227,7 +227,7 @@
 							style="@style/icon_button"
 							android:contentDescription="@string/options_heading"
 							android:onClick="openPreferences"
-							app:icon="@drawable/ic_settings" />
+							app:icon="@drawable/ic_build" />
 					</LinearLayout>
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>

@@ -1,7 +1,7 @@
 package com.fredhappyface.ewesticker
 
+import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Color
 import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -23,6 +23,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
@@ -30,7 +31,6 @@ import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import coil.dispose
 import coil.imageLoader
 import coil.load
 import com.elvishew.xlog.XLog
@@ -176,7 +176,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		scanJob?.cancel()
 		scanJob = serviceScope.launch {
 			val snapshot = withContext(Dispatchers.IO) {
-				MediaLibraryScanner.scan(applicationContext, internalDir, this@ImageKeyboard::categoryOfPack)
+				MediaLibraryScanner.scan(internalDir, this@ImageKeyboard::categoryOfPack)
 			}
 			loadedPacks = snapshot.packs
 			allStickers = snapshot.allFiles
@@ -338,6 +338,12 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		editor.putString("activePack", this.activePack)
 		editor.apply()
 		super.onFinishInput()
+	}
+
+	override fun onWindowHidden() {
+		super.onWindowHidden()
+		stopPreviewMedia()
+		// The keyboard was closed: hand over to the keyboard used before it, if the user asked for that.
 		if (restoreOnClose && !skipRestoreOnce) {
 			closeKeyboard()
 		}
@@ -392,7 +398,8 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		file: File,
 		surfaceTexture: SurfaceTexture,
 		textureView: TextureView,
-		maxSizePx: Int,
+		maxWidthPx: Int,
+		maxHeightPx: Int,
 		fallbackImage: View,
 		isDismissed: () -> Boolean,
 	) {
@@ -413,7 +420,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 					val vw = mp.videoWidth
 					val vh = mp.videoHeight
 					if (vw > 0 && vh > 0) {
-						val scale = min(maxSizePx.toFloat() / vw, maxSizePx.toFloat() / vh)
+						val scale = min(maxWidthPx.toFloat() / vw, maxHeightPx.toFloat() / vh)
 						textureView.layoutParams = FrameLayout.LayoutParams(
 							(vw * scale).toInt().coerceAtLeast(1),
 							(vh * scale).toInt().coerceAtLeast(1),
@@ -503,8 +510,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 	private fun openPhonePicker() {
 		stopPreviewMedia()
-		skipRestoreOnce = true
-		startActivity(PickMediaActivity.createIntent(this))
+		launchOwnActivity(PickMediaActivity.createIntent(this))
 	}
 
 	private fun createTopCategoryBar() {
@@ -836,10 +842,13 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		if (SDK_INT >= 28) {
 			this.switchToPreviousInputMethod()
 		} else {
-			(
-				baseContext.getSystemService(INPUT_METHOD_SERVICE) as
-					InputMethodManager
-				).showInputMethodPicker()
+			try {
+				@Suppress("DEPRECATION")
+				(baseContext.getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+					.switchToLastInputMethod(window?.window?.attributes?.token)
+			} catch (e: Exception) {
+				XLog.e("Could not switch to the previous keyboard", e)
+			}
 		}
 	}
 
@@ -851,88 +860,86 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		}
 	}
 
-	private fun createContextActionButton(label: String, bgColor: Int, onClick: () -> Unit): TextView {
-		return TextView(this).apply {
-			text = label
-			setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-			setTextColor(Color.WHITE)
-			setTypeface(null, Typeface.BOLD)
-			gravity = Gravity.CENTER
-			minHeight = dpToPx(44)
-			minWidth = dpToPx(64)
-			setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(10))
-			background = GradientDrawable().apply {
-				cornerRadius = dpToPx(22).toFloat()
-				setColor(bgColor)
-			}
-			layoutParams = LinearLayout.LayoutParams(
-				LinearLayout.LayoutParams.WRAP_CONTENT,
-				LinearLayout.LayoutParams.WRAP_CONTENT,
-			).apply {
-				marginStart = dpToPx(4)
-				marginEnd = dpToPx(4)
-			}
-			setOnClickListener { onClick() }
-		}
+	/** Starts one of our own screens from the keyboard without it counting as "the keyboard was closed". */
+	private fun launchOwnActivity(intent: Intent) {
+		skipRestoreOnce = true
+		startActivity(intent)
 	}
 
 	override fun onStickerLongClicked(sticker: File) {
 		stopPreviewMedia()
-		var overlayDismissed = false
+		var dismissed = false
+		val tapToSend = backupSharedPreferences.getBoolean("previewTapSend", true)
+		val closeAfterSend = tapToSend && backupSharedPreferences.getBoolean("closeAfterPreviewSend", false)
 
-		val fullStickerLayout =
-			layoutInflater.inflate(R.layout.sticker_preview, this.keyboardRoot, false) as
-				RelativeLayout
-		fullStickerLayout.layoutParams.height =
-			if (this.keyboardRoot.height > 0) {
-				this.keyboardRoot.height
-			} else {
-				this.keyboardHeight + dpToPx(88)
-			}
-
-		val previewSize = (this.fullIconSize * 0.72).toInt().coerceAtLeast(dpToPx(96))
-		val fSticker = fullStickerLayout.findViewById<ImageButton>(R.id.stickerButton)
-		fSticker.layoutParams.height = previewSize
-		fSticker.layoutParams.width = previewSize
-		fSticker.visibility = View.VISIBLE
-
+		lateinit var overlay: PreviewOverlay
 		val dismissAction = {
-			if (!overlayDismissed) {
-				overlayDismissed = true
+			if (!dismissed) {
+				dismissed = true
+				// Release the player and its file handle before anything can rename, move or delete the file.
 				stopPreviewMedia()
-				this.keyboardRoot.removeView(fullStickerLayout)
+				this.keyboardRoot.removeView(overlay.root)
 			}
 		}
+		fun runAction(action: String) {
+			dismissAction()
+			launchOwnActivity(MediaActionActivity.createIntent(this, action, sticker))
+		}
+
+		overlay = PreviewOverlay(
+			context = this,
+			title = sticker.name,
+			showSendBadge = tapToSend,
+			onDismiss = dismissAction,
+			onSend = {
+				dismissAction()
+				if (tapToSend) {
+					onStickerClicked(sticker)
+					if (closeAfterSend) closeAfterSending()
+				}
+			},
+			onRename = { runAction(MediaActionActivity.ACTION_RENAME) },
+			onMove = { runAction(MediaActionActivity.ACTION_MOVE) },
+			onDelete = { runAction(MediaActionActivity.ACTION_DELETE) },
+		)
+		overlay.root.layoutParams = RelativeLayout.LayoutParams(
+			RelativeLayout.LayoutParams.MATCH_PARENT,
+			if (this.keyboardRoot.height > 0) this.keyboardRoot.height else this.keyboardHeight + dpToPx(88),
+		)
+
+		val media = overlay.mediaContainer
+		val image = ImageView(this).apply {
+			scaleType = ImageView.ScaleType.FIT_CENTER
+			layoutParams = FrameLayout.LayoutParams(
+				FrameLayout.LayoutParams.MATCH_PARENT,
+				FrameLayout.LayoutParams.MATCH_PARENT,
+			).apply { setMargins(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(8)) }
+		}
+		// Index 0: media sits underneath the send badge.
+		media.addView(image, 0)
 
 		if (Utils.isAudio(sticker)) {
-			fSticker.dispose()
-			fSticker.setImageBitmap(
-				Utils.createAudioTileBitmap(sticker.nameWithoutExtension, previewSize),
-			)
+			image.setImageBitmap(Utils.createAudioTileBitmap(sticker.nameWithoutExtension, dpToPx(200)))
 			playPreviewAudio(sticker)
 		} else if (Utils.isVideo(sticker)) {
-			// Load first frame as instant placeholder, then start live video playback on demand
-			fSticker.load(sticker)
-			val videoHolder = FrameLayout(this).apply {
-				layoutParams = RelativeLayout.LayoutParams(previewSize, previewSize).apply {
-					addRule(RelativeLayout.ALIGN_LEFT, R.id.stickerButton)
-					addRule(RelativeLayout.ALIGN_RIGHT, R.id.stickerButton)
-					addRule(RelativeLayout.ALIGN_TOP, R.id.stickerButton)
-					addRule(RelativeLayout.ALIGN_BOTTOM, R.id.stickerButton)
-				}
-				setOnClickListener { dismissAction() }
-			}
+			// The first frame shows instantly; the video then loops on top of it, with no controls.
+			image.load(sticker)
 			val textureView = TextureView(this).apply {
-				layoutParams = FrameLayout.LayoutParams(previewSize, previewSize, Gravity.CENTER)
+				layoutParams = FrameLayout.LayoutParams(
+					FrameLayout.LayoutParams.MATCH_PARENT,
+					FrameLayout.LayoutParams.MATCH_PARENT,
+					Gravity.CENTER,
+				)
 				surfaceTextureListener = object : TextureView.SurfaceTextureListener {
 					override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
 						playPreviewVideo(
 							file = sticker,
 							surfaceTexture = surface,
 							textureView = this@apply,
-							maxSizePx = previewSize,
-							fallbackImage = fSticker,
-							isDismissed = { overlayDismissed },
+							maxWidthPx = width,
+							maxHeightPx = height,
+							fallbackImage = image,
+							isDismissed = { dismissed },
 						)
 					}
 
@@ -945,91 +952,21 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 					override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
 				}
-				setOnClickListener { dismissAction() }
 			}
-			videoHolder.addView(textureView)
-			fullStickerLayout.addView(videoHolder)
+			media.addView(textureView, 1)
 		} else {
-			fSticker.load(sticker)
+			image.load(sticker)
 		}
 
-		val fText = fullStickerLayout.findViewById<TextView>(R.id.stickerInfo)
-		val stickerName = trimString(sticker.name)
-		val folderRel = sticker.parentFile?.let {
-			try {
-				MediaStorageManager.getRelativePath(this.internalDir, it)
-			} catch (_: Exception) {
-				it.name
-			}
-		} ?: ""
-		fText.text = getString(R.string.sticker_pack_info, stickerName, trimString(folderRel))
+		this.keyboardRoot.addView(overlay.root)
+	}
 
-		val actionScroll = HorizontalScrollView(this).apply {
-			isHorizontalScrollBarEnabled = false
-			layoutParams = RelativeLayout.LayoutParams(
-				RelativeLayout.LayoutParams.WRAP_CONTENT,
-				RelativeLayout.LayoutParams.WRAP_CONTENT,
-			).apply {
-				addRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
-				addRule(RelativeLayout.CENTER_HORIZONTAL)
-				bottomMargin = dpToPx(10)
-			}
+	/** After a send from the preview: hide the keyboard once the send has been handed to the chat. */
+	private fun closeAfterSending() {
+		serviceScope.launch {
+			delay(400)
+			requestHideSelf(0)
 		}
-
-		val actionBar = LinearLayout(this).apply {
-			orientation = LinearLayout.HORIZONTAL
-			gravity = Gravity.CENTER
-			setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(8))
-			background = GradientDrawable().apply {
-				cornerRadius = dpToPx(22).toFloat()
-				setColor(Color.parseColor("#CC1B1F27"))
-			}
-		}
-
-		actionBar.addView(
-			createContextActionButton("Rename", Color.parseColor("#3949AB")) {
-				dismissAction()
-				startActivity(
-					MediaActionActivity.createIntent(
-						this,
-						MediaActionActivity.ACTION_RENAME,
-						sticker,
-					),
-				)
-			},
-		)
-		actionBar.addView(
-			createContextActionButton("Move", Color.parseColor("#00897B")) {
-				dismissAction()
-				startActivity(
-					MediaActionActivity.createIntent(
-						this,
-						MediaActionActivity.ACTION_MOVE,
-						sticker,
-					),
-				)
-			},
-		)
-		actionBar.addView(
-			createContextActionButton("Delete", Color.parseColor("#C62828")) {
-				dismissAction()
-				startActivity(
-					MediaActionActivity.createIntent(
-						this,
-						MediaActionActivity.ACTION_DELETE,
-						sticker,
-					),
-				)
-			},
-		)
-
-		actionScroll.addView(actionBar)
-		fullStickerLayout.addView(actionScroll)
-
-		val dismiss = View.OnClickListener { dismissAction() }
-		fullStickerLayout.setOnClickListener(dismiss)
-		fSticker.setOnClickListener(dismiss)
-		this.keyboardRoot.addView(fullStickerLayout)
 	}
 
 	private fun getCycleableSubfolders(): List<String> {

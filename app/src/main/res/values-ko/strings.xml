@@ -2,7 +2,6 @@
 <resources>
     <!-- 앱 정보 -->
 	<string name="pack_icon">팩 아이콘</string>
-    <string name="sticker_icon">스티커 아이콘</string>
     <string name="close_sticker_preview">[스티커 미리보기 닫기를 탭하세요]</string>
     <!-- 키보드 활성화 -->
 	<string name="enable_keyboard_heading">키보드 활성화</string>
@@ -35,7 +34,6 @@
     <string name="imported_034">E034: 스티커 다시 불러오기 실패. 스티커 소스 디렉터리를 선택해보세요</string>
     <string name="fallback_041">E041: 스티커 변환 중 예기치 않은 IOException 발생</string>
     <!-- Keyboard -->
-	<string name="sticker_pack_info">%1$s (팩: %2$s)</string>
     <string name="options_insensitive_sort">Enable case-insensitive pack 정렬</string>
     <string name="imported_032">E032: 이상 발견 %1$d 스티커 팩 (%2$s)</string>
     <string name="imported_031">E031: 전체에서 %1$d 스티커 이상 발견</string>
