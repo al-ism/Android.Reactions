@@ -42,7 +42,8 @@ object MediaStorageManager {
 		val root = getInternalRoot(context)
 		if (!root.exists()) return 0
 		return root.walkTopDown().count { file ->
-			file.isFile && !file.absolutePath.contains("__compatSticker__")
+			file.isFile && !file.absolutePath.contains("__compatSticker__") &&
+				!MessageStore.isTemplatePath(file.relativeTo(root).invariantSeparatorsPath)
 		}
 	}
 
@@ -195,6 +196,7 @@ object MediaStorageManager {
 		for (category in Utils.CATEGORIES) {
 			File(internalRoot, category).mkdirs()
 		}
+		File(internalRoot, MessageStore.ROOT).mkdirs()
 
 		if (rootTreeUri == null) return false
 		val rootDoc = DocumentFile.fromTreeUri(context, rootTreeUri) ?: return false
@@ -203,12 +205,47 @@ object MediaStorageManager {
 			return false
 		}
 
-		for (category in Utils.CATEGORIES) {
+		for (category in Utils.CATEGORIES + MessageStore.ROOT) {
 			if (rootDoc.findFile(category) == null) {
 				rootDoc.createDirectory(category)
 			}
 		}
 		return true
+	}
+
+	/**
+	 * Writes [bytes] as `relDir/fileName` in the visible root folder. The new content goes into a `.tmp`
+	 * document first and replaces the old one only when complete. Returns true when there is nothing
+	 * to mirror (no root folder chosen) or the file is in place.
+	 */
+	fun writeVisibleFile(context: Context, relDir: String, fileName: String, bytes: ByteArray): Boolean {
+		val treeUri = getSavedTreeUri(context) ?: return true
+		val rootDoc = DocumentFile.fromTreeUri(context, treeUri) ?: return false
+		if (!rootDoc.canWrite()) return false
+		return try {
+			val dir = getOrCreateDocumentDir(rootDoc, relDir) ?: return false
+			val tmpName = "$fileName.tmp"
+			dir.findFile(tmpName)?.delete()
+			val tmp = dir.createFile("application/octet-stream", tmpName) ?: return false
+			context.contentResolver.openOutputStream(tmp.uri, "wt")?.use { it.write(bytes) } ?: return false
+			dir.findFile(fileName)?.delete()
+			tmp.renameTo(fileName)
+		} catch (e: Exception) {
+			XLog.e("Could not write '$relDir/$fileName' to the root folder", e)
+			false
+		}
+	}
+
+	/** Removes `relPath` from the visible root folder, if it is there. */
+	fun deleteVisibleFile(context: Context, relPath: String) {
+		val treeUri = getSavedTreeUri(context) ?: return
+		try {
+			var doc: DocumentFile? = DocumentFile.fromTreeUri(context, treeUri)
+			for (part in relPath.split('/')) doc = doc?.findFile(part)
+			doc?.delete()
+		} catch (e: Exception) {
+			XLog.e("Could not delete '$relPath' from the root folder", e)
+		}
 	}
 
 	fun sanitizeSegment(name: String): String {
@@ -232,7 +269,7 @@ object MediaStorageManager {
 		internalRoot.walkTopDown().forEach { f ->
 			if (f.isDirectory && f != internalRoot && !f.name.contains("__compatSticker__")) {
 				val rel = getRelativePath(internalRoot, f)
-				if (rel.isNotEmpty() && !rel.contains("__compatSticker__")) {
+				if (rel.isNotEmpty() && !rel.contains("__compatSticker__") && !MessageStore.isTemplatePath(rel)) {
 					folders.add(rel)
 				}
 			}

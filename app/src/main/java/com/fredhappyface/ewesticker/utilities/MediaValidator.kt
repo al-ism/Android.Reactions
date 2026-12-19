@@ -13,6 +13,8 @@ object MediaValidator {
 	const val EMPTY = 5
 	const val UNREADABLE = 6
 	const val UNSUPPORTED = 7
+	const val BAD_JSON = MessageSchema.BAD_JSON
+	const val BAD_SCHEMA = MessageSchema.BAD_SCHEMA
 
 	class Result(val status: Int, val detail: String = "")
 

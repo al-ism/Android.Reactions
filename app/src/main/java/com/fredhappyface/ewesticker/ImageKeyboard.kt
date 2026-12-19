@@ -28,16 +28,20 @@ import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.imageLoader
 import coil.load
 import com.elvishew.xlog.XLog
+import com.fredhappyface.ewesticker.adapter.MessageAdapter
 import com.fredhappyface.ewesticker.adapter.StickerPackAdapter
 import com.fredhappyface.ewesticker.model.StickerPack
 import com.fredhappyface.ewesticker.utilities.Cache
 import com.fredhappyface.ewesticker.utilities.MediaLibraryScanner
 import com.fredhappyface.ewesticker.utilities.MediaStorageManager
+import com.fredhappyface.ewesticker.utilities.MessageSchema
+import com.fredhappyface.ewesticker.utilities.MessageStore
 import com.fredhappyface.ewesticker.utilities.PendingSend
 import com.fredhappyface.ewesticker.utilities.StickerClickListener
 import com.fredhappyface.ewesticker.utilities.StickerSender
@@ -84,6 +88,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	private var loadedPacks: Map<String, StickerPack> = emptyMap()
 	private var allStickers: List<File> = listOf()
 	private var allByCategory: Map<String, List<File>> = emptyMap()
+	private var messagePacks: List<String> = emptyList()
 
 	// The library scan runs off the main thread; the UI shows "loading" until it lands.
 	private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -171,11 +176,12 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		scanJob?.cancel()
 		scanJob = serviceScope.launch {
 			val snapshot = withContext(Dispatchers.IO) {
-				MediaLibraryScanner.scan(internalDir, this@ImageKeyboard::categoryOfPack)
+				MediaLibraryScanner.scan(applicationContext, internalDir, this@ImageKeyboard::categoryOfPack)
 			}
 			loadedPacks = snapshot.packs
 			allStickers = snapshot.allFiles
 			allByCategory = snapshot.allByCategory
+			messagePacks = snapshot.messagePacks
 			loadedLibraryVersion = version
 			libraryLoaded = true
 			XLog.i("Loaded all packs: [${loadedPacks.keys.joinToString(", ")}]")
@@ -198,6 +204,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 	}
 
 	private fun getPacksForCategory(category: String): List<String> {
+		if (category == Utils.TEMPLATES) return messagePacks
 		val comparator = if (this.insensitiveSort) String.CASE_INSENSITIVE_ORDER else naturalOrder()
 		return this.loadedPacks.keys
 			.filter { categoryOfPack(it) == category }
@@ -209,6 +216,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 	private fun getAvailableCategories(): List<String> {
 		val list = Utils.CATEGORIES.toMutableList()
+		list.add(Utils.TEMPLATES)
 		if (getPacksForCategory(OTHER_CATEGORY).isNotEmpty()) {
 			list.add(OTHER_CATEGORY)
 		}
@@ -520,7 +528,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 		val categories = getAvailableCategories()
 		for (category in categories) {
-			val count = getPacksForCategory(category).sumOf { loadedPacks[it]?.stickerList?.size ?: 0 }
+			val count = if (category == Utils.TEMPLATES) 0 else getPacksForCategory(category).sumOf { loadedPacks[it]?.stickerList?.size ?: 0 }
 			val label = if (count > 0) "${Utils.categoryDisplayName(category)} ($count)" else Utils.categoryDisplayName(category)
 			val pill = createPillView(label, isCategory = true)
 			pill.tag = category
@@ -566,6 +574,10 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 		if (categoryPacks.isEmpty()) {
 			this.subfoldersScrollView.visibility = View.GONE
+			if (category == Utils.TEMPLATES) {
+				showEmptyState(getString(R.string.messages_empty))
+				return
+			}
 			showEmptyState("No files in $category/ yet.\nAdd media to your Reaktions/$category/ folder or share files to Reaktions.")
 			return
 		}
@@ -574,7 +586,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 
 		val validTargets = mutableListOf<String>()
 
-		if (categoryPacks.size > 1) {
+		if (categoryPacks.size > 1 && category != Utils.TEMPLATES) {
 			val allTag = "$ALL_PREFIX$category"
 			val totalCount = categoryPacks.sumOf { loadedPacks[it]?.stickerList?.size ?: 0 }
 			val allPill = createPillView("All ($totalCount)", isCategory = false)
@@ -588,7 +600,7 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		for (packPath in categoryPacks) {
 			val count = loadedPacks[packPath]?.stickerList?.size ?: 0
 			val name = subfolderDisplayName(packPath, category)
-			val pill = createPillView("$name ($count)", isCategory = false)
+			val pill = createPillView(if (category == Utils.TEMPLATES) name else "$name ($count)", isCategory = false)
 			pill.tag = packPath
 			pill.setOnClickListener { switchPackLayout(packPath) }
 			this.subfoldersList.addView(pill)
@@ -625,6 +637,10 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		this.activePack = packName
 		if (packName != "__recentSticker__") {
 			updateSubfolderHighlight(packName)
+		}
+		if (MessageStore.isTemplatePath(packName)) {
+			showMessages(packName)
+			return
 		}
 
 		val stickers: Array<File> = when {
@@ -667,6 +683,28 @@ class ImageKeyboard : InputMethodService(), StickerClickListener {
 		recyclerView.adapter = adapter
 		packContent.removeAllViewsInLayout()
 		packContent.addView(recyclerView)
+	}
+
+	/** Shows one message list. It is read now, only because the user opened it. */
+	private fun showMessages(pack: String) {
+		when (val parsed = MessageStore.load(this, pack)) {
+			is MessageSchema.Parsed.Error -> showEmptyState(getString(R.string.messages_unreadable))
+			is MessageSchema.Parsed.Ok -> {
+				if (parsed.messages.isEmpty()) {
+					showEmptyState(getString(R.string.messages_list_empty))
+					return
+				}
+				val recyclerView = RecyclerView(this)
+				recyclerView.layoutManager = LinearLayoutManager(this)
+				recyclerView.adapter = MessageAdapter(parsed.messages, this.vibrate) { sendText(it.text) }
+				packContent.removeAllViewsInLayout()
+				packContent.addView(recyclerView)
+			}
+		}
+	}
+
+	private fun sendText(text: String) {
+		currentInputConnection?.commitText(text, 1)
 	}
 
 	private fun searchView() {

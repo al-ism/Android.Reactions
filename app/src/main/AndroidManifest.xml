@@ -40,6 +40,10 @@
 			android:taskAffinity=""
 			android:theme="@style/AppTheme.Transparent" />
 		<activity
+			android:name=".MessagesActivity"
+			android:exported="false"
+			android:label="@string/messages_title" />
+		<activity
 			android:name=".PreferencesActivity"
 			android:exported="false"
 			android:label="@string/options_heading" />

@@ -106,6 +106,10 @@ class MainActivity : AppCompatActivity() {
 		startActivity(Intent(this, MediaManagerActivity::class.java))
 	}
 
+	fun openMessages(ignoredView: View) {
+		startActivity(MessagesActivity.createIntent(this))
+	}
+
 	fun openPreferences(ignoredView: View) {
 		startActivity(Intent(this, PreferencesActivity::class.java))
 	}
@@ -215,14 +219,18 @@ class MainActivity : AppCompatActivity() {
 						setPadding(0, dp(3), 0, 0)
 					},
 				)
-				if (status == MediaValidator.MISMATCH) {
+				if (status == MediaValidator.MISMATCH || status >= MediaValidator.BAD_JSON) {
 					content.addView(
 						TextView(this).apply {
-							text = getString(
-								R.string.warn_detail_mismatch,
-								warning.detail,
-								warning.path.substringAfterLast('.', ""),
-							)
+							text = if (status == MediaValidator.MISMATCH) {
+								getString(
+									R.string.warn_detail_mismatch,
+									warning.detail,
+									warning.path.substringAfterLast('.', ""),
+								)
+							} else {
+								warning.detail
+							}
 							setTextColor(getColor(R.color.fg_muted))
 							setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
 						},
@@ -256,6 +264,8 @@ class MainActivity : AppCompatActivity() {
 			MediaValidator.MISMATCH -> R.string.warn_title_mismatch
 			MediaValidator.EMPTY -> R.string.warn_title_empty
 			MediaValidator.UNREADABLE -> R.string.warn_title_unreadable
+			MediaValidator.BAD_JSON -> R.string.warn_title_bad_json
+			MediaValidator.BAD_SCHEMA -> R.string.warn_title_bad_schema
 			else -> R.string.warn_title_unsupported
 		},
 	)

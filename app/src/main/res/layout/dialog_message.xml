@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical"
+	android:paddingHorizontal="24dp"
+	android:paddingTop="8dp">
+
+	<com.google.android.material.textfield.TextInputLayout
+		android:id="@+id/labelLayout"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:hint="@string/messages_hint_title">
+
+		<com.google.android.material.textfield.TextInputEditText
+			android:id="@+id/labelField"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:imeOptions="actionNext"
+			android:inputType="textCapSentences"
+			android:maxLines="1" />
+	</com.google.android.material.textfield.TextInputLayout>
+
+	<com.google.android.material.textfield.TextInputLayout
+		android:id="@+id/textLayout"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="12dp"
+		android:hint="@string/messages_hint_text">
+
+		<com.google.android.material.textfield.TextInputEditText
+			android:id="@+id/textField"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="top"
+			android:inputType="textMultiLine|textCapSentences"
+			android:minLines="3" />
+	</com.google.android.material.textfield.TextInputLayout>
+</LinearLayout>

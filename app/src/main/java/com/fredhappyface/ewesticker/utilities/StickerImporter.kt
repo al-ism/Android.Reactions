@@ -28,7 +28,10 @@ class StickerImporter(
 	private val toaster: Toaster,
 	private val progressBar: LinearProgressIndicator,
 ) {
-	private class Planned(val item: SourceFile, val relPath: String, val inStickers: Boolean)
+	/** What a file is checked for after it is copied. */
+	private enum class Check { NONE, STICKER, MESSAGE_LIST }
+
+	private class Planned(val item: SourceFile, val relPath: String, val check: Check)
 
 	private val mainHandler = Handler(Looper.getMainLooper())
 	private val completed = AtomicInteger(0)
@@ -100,13 +103,24 @@ class StickerImporter(
 		val packSizes = HashMap<String, Int>()
 
 		for (item in walked.files.take(MAX_FILES)) {
-			if (Utils.isIgnoredFile(item.name)) continue
+			val isMessageList = MessageStore.isTemplatePath(item.relFolder)
+			if (!isMessageList && Utils.isIgnoredFile(item.name)) continue
 			val folder = item.relFolder.ifBlank { Utils.defaultCategoryForMime(item.mime, item.name) }
 			val inStickers = folder == "stickers" || folder.startsWith("stickers/")
+			val check = when {
+				inStickers -> Check.STICKER
+				isMessageList -> Check.MESSAGE_LIST
+				else -> Check.NONE
+			}
+			val supported = if (isMessageList) {
+				item.name.endsWith(".json", ignoreCase = true)
+			} else {
+				Utils.isSupportedFile(item.name, item.mime)
+			}
 
-			if (!Utils.isSupportedFile(item.name, item.mime)) {
+			if (!supported) {
 				XLog.w("'$folder/${item.name}' is not a supported format (${item.mime})")
-				if (inStickers) {
+				if (check != Check.NONE) {
 					warnings += LibraryWarning("$folder/${item.name}", MediaValidator.UNSUPPORTED, "")
 				} else {
 					toaster.setMessage(
@@ -118,7 +132,7 @@ class StickerImporter(
 
 			val count = (packSizes[folder] ?: 0) + 1
 			packSizes[folder] = count
-			if (count > MAX_PACK_SIZE) {
+			if (!isMessageList && count > MAX_PACK_SIZE) {
 				if (count == MAX_PACK_SIZE + 1) {
 					XLog.w("Found more than $MAX_PACK_SIZE items in '$folder'")
 					toaster.setMessage(context.getString(R.string.imported_032, MAX_PACK_SIZE, folder))
@@ -135,11 +149,11 @@ class StickerImporter(
 				dest.isFile && dest.length() == item.size
 
 			if (unchanged && cached != null) {
-				if (inStickers && cached.status != MediaValidator.OK) {
+				if (check != Check.NONE && cached.status != MediaValidator.OK) {
 					warnings += LibraryWarning(relPath, cached.status, cached.detail)
 				}
 			} else {
-				toCopy += Planned(item, relPath, inStickers)
+				toCopy += Planned(item, relPath, check)
 			}
 		}
 
@@ -197,7 +211,11 @@ class StickerImporter(
 			}
 			Files.move(partial.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
 
-			val result = if (planned.inStickers) MediaValidator.validateSticker(dest) else MediaValidator.Result(MediaValidator.OK)
+			val result = when (planned.check) {
+				Check.STICKER -> MediaValidator.validateSticker(dest)
+				Check.MESSAGE_LIST -> MessageStore.validateFile(dest)
+				Check.NONE -> MediaValidator.Result(MediaValidator.OK)
+			}
 			cache[planned.relPath] = LibraryCache.Entry(
 				planned.item.size.takeIf { it >= 0 } ?: dest.length(),
 				planned.item.lastModified,
@@ -223,7 +241,7 @@ class StickerImporter(
 			if (rel == SEND_CACHE_DIR || rel.startsWith("$SEND_CACHE_DIR/")) return@forEach
 			if (file.isFile) {
 				if (rel !in expected) file.delete()
-			} else if (file.isDirectory && rel !in folders && rel !in Utils.CATEGORIES) {
+			} else if (file.isDirectory && rel !in folders && rel !in Utils.CATEGORIES && rel != MessageStore.ROOT) {
 				file.delete() // only succeeds when the folder is empty
 			}
 		}

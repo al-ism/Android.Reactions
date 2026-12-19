@@ -161,7 +161,10 @@ object Utils {
 		}
 	}
 
+	const val TEMPLATES = MessageStore.ROOT
+
 	fun categoryDisplayName(category: String): String = when (category) {
+		TEMPLATES -> "Messages"
 		"stickers" -> "Stickers"
 		"audio" -> "Audio"
 		"gifs" -> "GIFs"

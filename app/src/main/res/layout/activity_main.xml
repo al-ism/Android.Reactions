@@ -171,6 +171,21 @@
 					</LinearLayout>
 
 					<LinearLayout
+						style="@style/action_row"
+						android:onClick="openMessages">
+						<TextView
+							style="@style/row_title"
+							android:layout_width="0dp"
+							android:layout_weight="1"
+							android:text="@string/messages_title" />
+						<com.google.android.material.button.MaterialButton
+							style="@style/icon_button"
+							android:contentDescription="@string/messages_title"
+							android:onClick="openMessages"
+							app:icon="@drawable/ic_quote" />
+					</LinearLayout>
+
+					<LinearLayout
 						android:id="@+id/warningRow"
 						style="@style/action_row"
 						android:minHeight="48dp"
